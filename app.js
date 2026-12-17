@@ -18,14 +18,19 @@ const LS = 'algo2-tracker-v1';
 // Alle Klausur-Teilaufgaben flach
 const PARTS = [];
 EXAMS.forEach(e => e.tasks.forEach(t => t.parts.forEach(p => PARTS.push({key: `${e.id}/${t.id}/${p.id}`, exam: e, task: t, part: p, topic: t.topic, pts: p.pts}))));
+const EXSETS = [
+  {id: '2627', name: 'WiSe 2026/27', sheets: EXS, note: 'Ausgewählte Aufgaben der aktuellen Blätter 2–10. Für diese Blätter gibt es noch keine Musterlösung, die Lösungswege sind selbst ausgearbeitet.'},
+  {id: '2526', name: 'WiSe 2025/26', sheets: window.EXERCISES_2526 || [], note: 'Blätter 2–13. Die Lösungen der Blätter 3–13 folgen den offiziellen Musterlösungen („Vorstellung“), Blatt 2 ist selbst ausgearbeitet.'},
+  {id: '2425', name: 'WiSe 2024/25', sheets: window.EXERCISES_2425 || [], note: 'Blätter 0–13. Es gibt keine offiziellen Lösungen: Aufgaben, die 2025/26 wiederkamen, übernehmen deren Musterlösung, alle anderen sind selbst ausgearbeitet.'}
+];
 const EXITEMS = [];
-EXS.forEach(s => s.items.forEach(it => EXITEMS.push(Object.assign({sheet: s.sheet}, it))));
+EXSETS.forEach(set => set.sheets.forEach(s => s.items.forEach(it => EXITEMS.push(Object.assign({sheet: s.sheet, set: set.id}, it)))));
 
 // ================= Zustand & Speicherung =================
-const blank = () => ({v: 1, ts: 0, cards: {}, parts: {}, ex: {}, quiz: {}, days: {}, examDate: '', newPerDay: 15});
+const blank = () => ({v: 1, ts: 0, cards: {}, parts: {}, ex: {}, quiz: {}, days: {}, examDate: '', newPerDay: 15, ans: {}, exSet: '2627'});
 let S = blank();
 try { const raw = localStorage.getItem(LS); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch (e) {}
-let db = null, docRef = null, writing = false, pending = false, timerId = null;
+let db = null, docRef = null, uid = null, writing = false, pending = false, timerId = null;
 const syncEl = $('#sync');
 const setSync = t => { syncEl.textContent = t; };
 setSync('Lokal gespeichert');
@@ -55,7 +60,7 @@ function logDay(n = 1) { const d = today(); S.days[d] = (S.days[d] || 0) + n; }
     if (!dbn || !user) return;
     const id = await user.id();
     if (!id) return;
-    db = dbn;
+    db = dbn; uid = id;
     const ref = db.doc('data/users/' + id + '/progress');
     let done = false;
     const to = setTimeout(() => { if (!done) setSync('Nur lokal gespeichert'); }, 10000);
@@ -117,7 +122,7 @@ function route() {
   else if (base === 'thema') renderTopic(h.split('-')[1]);
   else if (base === 'klausuren') renderExams(h.split('-')[1]);
   else if (base === 'klausur') renderExam(h.slice(8));
-  else if (base === 'uebungen') renderEx();
+  else if (base === 'uebungen') renderEx(h.split('-')[1]);
   else if (base === 'test') renderQuiz(h.split('-')[1]);
   else renderHome();
 }
@@ -371,47 +376,237 @@ function partEl(key, p, task, exam, kind) {
   el.className = 'part';
   let shown = 0, hint = false;
   const steps = p.steps || [];
+  const head = document.createElement('div');
+  const solve = document.createElement('div');
+  const sol = document.createElement('div');
+  const tbox = document.createElement('div'); tbox.className = 'tutorbox';
+  el.append(head, solve, sol, tbox);
+  head.innerHTML = `<h4><span class="dot"></span>${isEx ? esc(p.title) + ' ' + tag(p.topic) : esc(p.id) + ')'} ${p.pts ? `<span class="small mute">${p.pts} P.</span>` : ''}</h4>
+     <div>${esc(p.q)}</div>
+     ${p.img ? `<figure><img src="${p.img}" alt="Abbildung"></figure>` : ''}`;
+  solvePanel(solve, key, p, task, exam);
   const draw = () => {
     const st = store[key];
-    el.innerHTML = `
-     <h4><span class="dot ${st === undefined ? '' : 's' + st}"></span>${isEx ? esc(p.title) + ' ' + tag(p.topic) : esc(p.id) + ')'} ${p.pts ? `<span class="small mute">${p.pts} P.</span>` : ''}</h4>
-     <div>${esc(p.q)}</div>
-     ${p.img ? `<figure><img src="${p.img}" alt="Abbildung"></figure>` : ''}
+    head.querySelector('.dot').className = 'dot ' + (st === undefined ? '' : 's' + st);
+    if (kind === 'exam' && timerEnd) {
+      sol.innerHTML = `<p class="small mute" style="margin:8px 0 0">Klausursimulation läuft: Hinweise, Lösungen und Bewertung erscheinen, wenn du die Simulation beendest.</p>`;
+      return;
+    }
+    sol.innerHTML = `
      ${hint && p.hint ? `<div class="hint"><b>Hinweis:</b> ${esc(p.hint)}</div>` : ''}
      ${shown ? `<ol class="steps">${steps.slice(0, shown).map(x => `<li>${x}</li>`).join('')}</ol>` : ''}
      ${shown >= steps.length && shown ? `<div class="ans"><b>Ergebnis:</b> ${esc(p.answer || '')}</div>${p.pitfall ? `<div class="pit"><b>Achtung:</b> ${esc(p.pitfall)}</div>` : ''}` : ''}
      <div class="row" style="margin-top:8px">
       ${p.hint && !hint ? `<button data-a="hint">Hinweis</button>` : ''}
       ${shown < steps.length ? `<button data-a="next" class="pri">${shown ? 'Nächster Schritt' : 'Lösung Schritt für Schritt'}</button><button data-a="all">Alles zeigen</button>` : `<button data-a="hide">Lösung verbergen</button>`}
-      <button data-a="tutor" class="tbtn" hidden>Frag Claude</button>
+      <button data-a="tutor" class="tbtn" ${sample ? '' : 'hidden'}>Frag Claude</button>
      </div>
      <div class="row" style="margin-top:10px"><span class="small mute">Wie lief es?</span>
       <span class="st">
        <button class="s2" data-s="2" aria-pressed="${st === 2}">Gelöst</button>
        <button class="s1" data-s="1" aria-pressed="${st === 1}">Teilweise</button>
        <button class="s0" data-s="0" aria-pressed="${st === 0}">Nicht gelöst</button>
-      </span></div>
-     <div class="tutorbox"></div>`;
-    el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+      </span></div>`;
+    sol.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
       const a = b.dataset.a;
       if (a === 'hint') hint = true;
       else if (a === 'next') shown++;
       else if (a === 'all') shown = steps.length;
       else if (a === 'hide') shown = 0;
-      else if (a === 'tutor') { openTutor(el.querySelector('.tutorbox'), p, task, exam); return; }
+      else if (a === 'tutor') { openTutor(tbox, p, task, exam); return; }
       draw();
     }));
-    el.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
+    sol.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
       const v = +b.dataset.s;
       if (store[key] === v) delete store[key]; else { store[key] = v; logDay(); }
       save(); draw();
       if (kind === 'exam') updateExamHeader(exam);
     }));
-    if (sample) el.querySelector('.tbtn').hidden = false;
   };
   draw();
   el._draw = draw;
   return el;
+}
+
+// ================= Selbst lösen: Text und Zeichnung =================
+function solvePanel(box, key, p, task, exam) {
+  box.className = 'solve';
+  const bg = p.img || (task && (task.img || (task.parts || []).map(x => x.img).find(Boolean))) || '';
+  const hasTxt = !!S.ans[key], hasDrw = !!(DRW[key] && DRW[key].s.length);
+  box.innerHTML = `<div class="row">
+     <button data-o="txt" aria-expanded="${hasTxt}">Selbst lösen</button>
+     <button data-o="drw" aria-expanded="${hasDrw}">Zeichenfläche</button>
+     <span class="small mute sv"></span></div>
+    <div class="stxt" ${hasTxt ? '' : 'hidden'}>
+     <label class="small mute" for="a-${key.replace(/\W/g, '_')}">Deine Lösung (wird automatisch gespeichert)</label>
+     <textarea id="a-${key.replace(/\W/g, '_')}" rows="5" placeholder="Schreib deinen Lösungsweg hier hinein, z.B. Zertifikat, Reduktion, Flusswerte …"></textarea>
+     <div class="row" style="margin-top:8px"><button data-o="check" class="tbtn" ${sample ? '' : 'hidden'}>Von Claude korrigieren lassen</button></div>
+     <div class="out small"></div></div>
+    <div class="sdrw" ${hasDrw ? '' : 'hidden'}></div>`;
+  const ta = box.querySelector('textarea'), sv = box.querySelector('.sv'), out = box.querySelector('.out');
+  const txt = box.querySelector('.stxt'), drw = box.querySelector('.sdrw');
+  ta.value = S.ans[key] || '';
+  const mark = () => {
+    const n = [S.ans[key] ? 'Text' : '', DRW[key] && DRW[key].s.length ? 'Skizze' : ''].filter(Boolean);
+    sv.textContent = n.length ? 'Gespeichert: ' + n.join(' + ') : '';
+  };
+  mark();
+  let t = null;
+  ta.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const v = ta.value;
+      if (v.trim()) S.ans[key] = v; else delete S.ans[key];
+      save(); mark();
+    }, 500);
+  });
+  let pad = null;
+  if (hasDrw) pad = sketch(drw, key, bg, mark);
+  box.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', async () => {
+    const o = b.dataset.o;
+    if (o === 'txt') { txt.hidden = !txt.hidden; b.setAttribute('aria-expanded', !txt.hidden); if (!txt.hidden) ta.focus(); }
+    else if (o === 'drw') {
+      drw.hidden = !drw.hidden; b.setAttribute('aria-expanded', !drw.hidden);
+      if (!drw.hidden && !pad) pad = sketch(drw, key, bg, mark);
+      if (!drw.hidden && pad) pad.fit();
+    } else if (o === 'check') {
+      if (!sample) return;
+      const user = ta.value.trim() + (DRW[key] && DRW[key].s.length ? '\n(Hinweis: Es gibt zusätzlich eine Skizze, die hier nicht mitgeschickt wird.)' : '');
+      out.textContent = 'Claude liest deine Lösung …';
+      b.disabled = true;
+      try { await sample(tutorPrompt('check', p, task, exam, user), {onText: ({text}) => { out.textContent = text; }}); }
+      catch (err) { out.textContent = err?.code === 'rate_limited' ? 'Gerade zu viele Anfragen – bitte kurz warten.' : 'Claude ist hier gerade nicht verfügbar.'; }
+      b.disabled = false;
+    }
+  }));
+}
+
+// Zeichnungen: lokal + (falls verfügbar) je Teilaufgabe ein privates Dokument
+const LSD = 'algo2-draw-v1';
+let DRW = {};
+try { DRW = JSON.parse(localStorage.getItem(LSD) || '{}') || {}; } catch (e) {}
+const drwId = k => k.replace(/[^\w-]/g, '_');
+const drwW = {};
+function saveDrw(key) {
+  try { localStorage.setItem(LSD, JSON.stringify(DRW)); } catch (e) { setSync('Zeichnung: Browser-Speicher voll'); }
+  if (!db || !uid) return;
+  const w = drwW[key] || (drwW[key] = {t: null, busy: false, again: false});
+  clearTimeout(w.t);
+  w.t = setTimeout(async function go() {
+    if (w.busy) { w.again = true; return; }
+    w.busy = true;
+    try {
+      const d = DRW[key];
+      const ref = db.doc('data/users/' + uid + '/lists/drawings/' + drwId(key));
+      if (d) await ref.set({k: key, ts: d.ts, a: d.a, bg: d.bg, s: JSON.stringify(d.s)}); else await ref.delete();
+    } catch (e) { setSync('Zeichnung nur lokal gespeichert'); }
+    w.busy = false;
+    if (w.again) { w.again = false; go(); }
+  }, 1500);
+}
+async function loadDrw(key) {
+  if (!db || !uid) return false;
+  try {
+    const snap = await db.doc('data/users/' + uid + '/lists/drawings/' + drwId(key)).get();
+    if (!snap.exists) return false;
+    const r = snap.data();
+    if ((r.ts || 0) > ((DRW[key] && DRW[key].ts) || 0)) {
+      DRW[key] = {ts: r.ts, a: r.a || 0.62, bg: !!r.bg, s: JSON.parse(r.s || '[]')};
+      try { localStorage.setItem(LSD, JSON.stringify(DRW)); } catch (e) {}
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+const INKS = [['#10131a', 'Schwarz'], ['#c1121f', 'Rot'], ['#0b4f8a', 'Blau'], ['#2a7a3b', 'Grün']];
+const WIDTHS = [[2, 'Dünn'], [4, 'Mittel'], [9, 'Dick']];
+function sketch(box, key, bgSrc, onChange) {
+  if (!DRW[key]) DRW[key] = {ts: 0, a: 0.62, bg: !!bgSrc, s: []};
+  let d = DRW[key];
+  let ink = INKS[0][0], wid = 4, erase = false;
+  const redo = [];
+  box.innerHTML = `<div class="padbar" role="toolbar" aria-label="Zeichenwerkzeuge">
+     ${INKS.map(([c, n], i) => `<button class="sw" data-c="${c}" aria-pressed="${i === 0}" aria-label="Stift ${n}" title="${n}"><i style="background:${c}"></i></button>`).join('')}
+     <button data-t="erase" aria-pressed="false">Radierer</button>
+     <select aria-label="Strichstärke">${WIDTHS.map(([w, n]) => `<option value="${w}" ${w === 4 ? 'selected' : ''}>${n}</option>`).join('')}</select>
+     <button data-t="undo">Rückgängig</button><button data-t="redo">Wiederholen</button><button data-t="clear">Leeren</button>
+     ${bgSrc ? `<label class="small"><input type="checkbox" data-t="bg" ${d.bg ? 'checked' : ''}> Abbildung als Vorlage</label>` : ''}
+    </div>
+    <div class="stage"><img alt="" hidden><canvas aria-label="Zeichenfläche: mit Maus, Finger oder Stift zeichnen"></canvas></div>
+    <p class="small mute" style="margin:6px 0 0">Tipp: Mit „Abbildung als Vorlage“ zeichnest du direkt in die Klausurabbildung, z.B. Restnetzwerk, Schnitt oder Matching.</p>`;
+  const stage = box.querySelector('.stage'), img = stage.querySelector('img'), cv = stage.querySelector('canvas');
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0;
+  function fit() {
+    const w = stage.clientWidth; if (!w) return;
+    const showBg = bgSrc && d.bg;
+    img.hidden = !showBg;
+    if (showBg) { img.src = bgSrc; if (img.naturalWidth) d.a = img.naturalHeight / img.naturalWidth; }
+    else d.a = 0.62;
+    const h = Math.round(w * d.a);
+    stage.style.height = h + 'px';
+    const r = window.devicePixelRatio || 1;
+    cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    W = w; H = h;
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    paint();
+  }
+  img.addEventListener('load', () => { if (d.bg) fit(); });
+  function stroke(st) {
+    const pt = st.p; if (pt.length < 2) return;
+    const f = W / 2000;
+    ctx.globalCompositeOperation = st.e ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = st.c; ctx.fillStyle = st.c;
+    ctx.lineWidth = st.w * W / 1000 * (st.e ? 3 : 1);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(pt[0] * f, pt[1] * f);
+    if (pt.length === 2) ctx.lineTo(pt[0] * f + 0.01, pt[1] * f);
+    for (let i = 2; i < pt.length; i += 2) ctx.lineTo(pt[i] * f, pt[i + 1] * f);
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  function paint() { ctx.clearRect(0, 0, W, H); d.s.forEach(stroke); }
+  function commit() { d.ts = Date.now(); saveDrw(key); onChange && onChange(); }
+  let cur = null;
+  const pos = e => { const b = cv.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / W * 2000), Math.round((e.clientY - b.top) / W * 2000)]; };
+  cv.addEventListener('pointerdown', e => {
+    if (e.button && e.button !== 0) return;
+    cv.setPointerCapture(e.pointerId);
+    cur = {c: ink, w: wid, e: erase ? 1 : 0, p: pos(e)};
+    d.s.push(cur); redo.length = 0; stroke(cur);
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!cur) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])) {
+      const [x, y] = pos(ev), n = cur.p.length;
+      if (Math.abs(x - cur.p[n - 2]) + Math.abs(y - cur.p[n - 1]) < 3) continue;
+      cur.p.push(x, y);
+    }
+    paint();
+  });
+  const end = () => { if (cur) { cur = null; commit(); } };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  box.querySelectorAll('.sw').forEach(b => b.addEventListener('click', () => {
+    ink = b.dataset.c; erase = false;
+    box.querySelectorAll('.sw,[data-t=erase]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  }));
+  box.querySelector('select').addEventListener('change', e => { wid = +e.target.value; });
+  box.querySelectorAll('[data-t]').forEach(b => b.addEventListener(b.tagName === 'INPUT' ? 'change' : 'click', () => {
+    const t = b.dataset.t;
+    if (t === 'erase') { erase = true; box.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); }
+    else if (t === 'undo') { if (d.s.length) { redo.push(d.s.pop()); paint(); commit(); } }
+    else if (t === 'redo') { if (redo.length) { d.s.push(redo.pop()); paint(); commit(); } }
+    else if (t === 'clear') { if (d.s.length && confirm('Zeichnung wirklich leeren?')) { redo.length = 0; d.s = []; paint(); commit(); } }
+    else if (t === 'bg') { d.bg = b.checked; fit(); commit(); }
+  }));
+  if (window.ResizeObserver) { let lw = 0; new ResizeObserver(() => { if (stage.clientWidth !== lw) { lw = stage.clientWidth; fit(); } }).observe(stage); }
+  requestAnimationFrame(fit);
+  loadDrw(key).then(ch => { if (ch) { d = DRW[key]; const cb = box.querySelector('[data-t=bg]'); if (cb) cb.checked = d.bg; fit(); onChange && onChange(); } });
+  return {fit};
 }
 function updateExamHeader(e) {
   const ps = PARTS.filter(p => p.exam === e);
@@ -430,29 +625,29 @@ let sample = null;
   } catch (e) {}
 })();
 const strip = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
-function openTutor(box, p, task, exam) {
-  if (box.firstChild) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="tutor">
-   <label class="small" for="tu-${Math.random().toString(36).slice(2)}">Dein Lösungsversuch oder deine Frage</label>
-   <textarea placeholder="z.B. meine Reduktion: … – stimmt das? Oder: Warum braucht man hier die Rückwärtskante?"></textarea>
-   <div class="row" style="margin-top:8px"><button class="pri" data-k="check">Versuch prüfen lassen</button><button data-k="explain">Anders erklären</button></div>
-   <div class="out small"></div></div>`;
-  const ta = box.querySelector('textarea'), out = box.querySelector('.out');
-  ta.id = box.querySelector('label').htmlFor;
-  box.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', async () => {
-    const kind = b.dataset.k;
-    const ctx = `Modul: Algorithmen und Datenstrukturen 2 (Goethe-Universität Frankfurt). ${exam ? 'Klausuraufgabe: ' + exam.title + ', Aufgabe ' + task.id + ' (' + task.title + ')' : 'Übungsaufgabe'}.
+function tutorPrompt(kind, p, task, exam, user) {
+  const ctx = `Modul: Algorithmen und Datenstrukturen 2 (Goethe-Universität Frankfurt). ${exam ? 'Klausuraufgabe: ' + exam.title + ', Aufgabe ' + task.id + ' (' + task.title + ')' : 'Übungsaufgabe'}.
 ${task && task.intro ? 'Kontext: ' + task.intro + '\n' : ''}Aufgabe: ${p.q}
 Musterlösung (Schritte): ${strip((p.steps || []).join(' | '))}
 Ergebnis: ${p.answer || ''}`;
-    const user = ta.value.trim();
-    const prompt = kind === 'check'
-      ? `${ctx}\n\nLösungsversuch der/des Studierenden:\n${user || '(leer)'}\n\nBewerte den Versuch auf Deutsch wie eine faire Korrektur: Was ist richtig, was fehlt oder ist falsch, wie viele der ${p.pts || '?'} Punkte wären realistisch? Erkläre knapp und konkret, ohne Markdown-Überschriften.`
-      : `${ctx}\n\nFrage/Unklarheit: ${user || 'Bitte erkläre die Lösungsidee anschaulich, mit einer Intuition und einem kleinen Beispiel.'}\n\nAntworte auf Deutsch, verständlich für Studierende im 3. Semester, ohne Markdown-Überschriften, höchstens 200 Wörter.`;
+  return kind === 'check'
+    ? `${ctx}\n\nLösungsversuch der/des Studierenden:\n${user || '(leer)'}\n\nBewerte den Versuch auf Deutsch wie eine faire Korrektur: Was ist richtig, was fehlt oder ist falsch, wie viele der ${p.pts || '?'} Punkte wären realistisch? Erkläre knapp und konkret, ohne Markdown-Überschriften.`
+    : `${ctx}\n\nFrage/Unklarheit: ${user || 'Bitte erkläre die Lösungsidee anschaulich, mit einer Intuition und einem kleinen Beispiel.'}\n\nAntworte auf Deutsch, verständlich für Studierende im 3. Semester, ohne Markdown-Überschriften, höchstens 200 Wörter.`;
+}
+function openTutor(box, p, task, exam) {
+  if (box.firstChild) { box.innerHTML = ''; return; }
+  const id = 'tu-' + Math.random().toString(36).slice(2);
+  box.innerHTML = `<div class="tutor">
+   <label class="small" for="${id}">Dein Lösungsversuch oder deine Frage</label>
+   <textarea id="${id}" placeholder="z.B. meine Reduktion: … – stimmt das? Oder: Warum braucht man hier die Rückwärtskante?"></textarea>
+   <div class="row" style="margin-top:8px"><button class="pri" data-k="check">Versuch prüfen lassen</button><button data-k="explain">Anders erklären</button></div>
+   <div class="out small"></div></div>`;
+  const ta = box.querySelector('textarea'), out = box.querySelector('.out');
+  box.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', async () => {
     out.textContent = 'Claude denkt nach …';
     box.querySelectorAll('button').forEach(x => x.disabled = true);
     try {
-      await sample(prompt, {onText: ({text}) => { out.textContent = text; }});
+      await sample(tutorPrompt(b.dataset.k, p, task, exam, ta.value.trim()), {onText: ({text}) => { out.textContent = text; }});
     } catch (err) {
       out.textContent = err?.code === 'rate_limited' ? 'Gerade zu viele Anfragen – bitte kurz warten.' : 'Claude ist hier gerade nicht verfügbar.';
     }
@@ -461,16 +656,22 @@ Ergebnis: ${p.answer || ''}`;
 }
 
 // ================= Übungsblätter =================
-function renderEx() {
-  const done = EXITEMS.filter(x => S.ex[x.id] !== undefined).length;
-  view.innerHTML = `<h1>Übungsblätter WiSe 2026/27</h1>
-  <p class="mute">Ausgewählte Aufgaben der aktuellen Blätter 2–10 mit Lösungsweg (selbst ausgearbeitet, nicht die offizielle Lösung). ${done} von ${EXITEMS.length} bewertet.</p>
-  <div class="toc" style="margin:12px 0">${EXS.map(s => `<a href="#" data-j="b${s.sheet}"><button class="chip">Blatt ${s.sheet}</button></a>`).join('')}</div>
+function renderEx(setId) {
+  const set = EXSETS.find(x => x.id === (setId || S.exSet)) || EXSETS[0];
+  if (S.exSet !== set.id) { S.exSet = set.id; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+  const items = EXITEMS.filter(x => x.set === set.id);
+  const done = items.filter(x => S.ex[x.id] !== undefined).length;
+  view.innerHTML = `<h1>Übungsblätter</h1>
+  <div class="seg" role="group" aria-label="Semester wählen">${EXSETS.map(x => {
+    const n = EXITEMS.filter(i => i.set === x.id), d = n.filter(i => S.ex[i.id] !== undefined).length;
+    return `<a href="#uebungen-${x.id}" aria-current="${x === set}">${esc(x.name)} <small>${d}/${n.length}</small></a>`; }).join('')}</div>
+  <p class="mute">${esc(set.note)} ${done} von ${items.length} bewertet.</p>
+  <div class="toc" style="margin:12px 0">${set.sheets.map(s => `<a href="#" data-j="b${s.sheet}"><button class="chip">Blatt ${s.sheet}</button></a>`).join('')}</div>
   <div id="ex"></div>`;
   const box = $('#ex');
-  EXS.forEach(s => {
+  set.sheets.forEach(s => {
     const sec = document.createElement('section'); sec.id = 'b' + s.sheet; sec.style.marginTop = '26px';
-    sec.innerHTML = `<h2>Blatt ${s.sheet}</h2>`;
+    sec.innerHTML = `<h2>Blatt ${s.sheet} <span class="small mute">${esc(set.name)}</span></h2>`;
     s.items.forEach(it => sec.appendChild(partEl(it.id, it, {id: it.title, title: it.title}, null, 'ex')));
     box.appendChild(sec);
   });

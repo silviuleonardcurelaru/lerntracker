@@ -27,7 +27,7 @@ const EXITEMS = [];
 EXSETS.forEach(set => set.sheets.forEach(s => s.items.forEach(it => EXITEMS.push(Object.assign({sheet: s.sheet, set: set.id}, it)))));
 
 // ================= Zustand & Speicherung =================
-const blank = () => ({v: 1, ts: 0, cards: {}, parts: {}, ex: {}, quiz: {}, days: {}, examDate: '', newPerDay: 15, ans: {}, exSet: '2627'});
+const blank = () => ({v: 1, ts: 0, cards: {}, parts: {}, ex: {}, quiz: {}, days: {}, examDate: '', newPerDay: 15, ans: {}, exSet: '2627', gf: {}, cardMode: 'flip'});
 let S = blank();
 try { const raw = localStorage.getItem(LS); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch (e) {}
 let db = null, docRef = null, uid = null, writing = false, pending = false, timerId = null;
@@ -82,6 +82,8 @@ function logDay(n = 1) { const d = today(); S.days[d] = (S.days[d] || 0) + n; }
 // ================= Fortschritt berechnen =================
 const cardVal = c => Math.min((S.cards[c.id]?.b) || 0, 4) / 4;
 const sVal = s => s === 2 ? 1 : s === 1 ? 0.5 : 0;
+// Anteil einer Teilaufgabe: bewertete Abgabe (Claude oder eigene Punkte) hat Vorrang vor der Selbsteinschätzung
+const pVal = (key, st) => { const g = S.gf[key]; return g && g.m ? Math.max(0, Math.min(1, g.p / g.m)) : sVal(st); };
 function stats(topic) {
   const cs = CARDS.filter(c => !topic || c.t === topic);
   const ps = PARTS.filter(p => !topic || p.topic === topic);
@@ -89,9 +91,9 @@ function stats(topic) {
   const qs = QUIZ.map((q, i) => [q, i]).filter(([q]) => !topic || q.t === topic);
   const cardScore = cs.length ? cs.reduce((a, c) => a + cardVal(c), 0) / cs.length : 0;
   const ptsTot = ps.reduce((a, p) => a + p.pts, 0);
-  const ptsGot = ps.reduce((a, p) => a + p.pts * sVal(S.parts[p.key]), 0);
+  const ptsGot = ps.reduce((a, p) => a + p.pts * pVal(p.key, S.parts[p.key]), 0);
   const examScore = ptsTot ? ptsGot / ptsTot : 0;
-  const exScore = xs.length ? xs.reduce((a, x) => a + sVal(S.ex[x.id]), 0) / xs.length : 0;
+  const exScore = xs.length ? xs.reduce((a, x) => a + pVal(x.id, S.ex[x.id]), 0) / xs.length : 0;
   const qScore = qs.length ? qs.filter(([q, i]) => S.quiz[i] === 1).length / qs.length : 0;
   const mastered = cs.filter(c => (S.cards[c.id]?.b || 0) >= 3).length;
   const seen = cs.filter(c => S.cards[c.id]).length;
@@ -189,7 +191,7 @@ function renderHome() {
 }
 function examCard(e) {
   const ps = PARTS.filter(p => p.exam === e);
-  const got = ps.reduce((a, p) => a + p.pts * sVal(S.parts[p.key]), 0);
+  const got = ps.reduce((a, p) => a + p.pts * pVal(p.key, S.parts[p.key]), 0);
   const done = ps.filter(p => S.parts[p.key] !== undefined).length;
   return `<a class="box examcard" href="#klausur-${e.id}">
    <h3>${esc(e.title)}</h3><div class="small mute">${esc(e.sem)} · ${e.total} Punkte · ${e.minutes} Min.</div>
@@ -207,29 +209,60 @@ function startSession(topic, mode) {
   for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
   session = {topic: topic || '', mode, q, done: 0, shown: false, total: q.length};
 }
+const MC = window.CARD_MC || {};
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const RATES = [['0', 'Nochmal', 'red'], ['1', 'Schwer', ''], ['2', 'Gut', 'pri'], ['3', 'Leicht', '']];
+const rateRow = sug => `<div class="rate">${RATES.map(([r, n, c], i) => `<button data-r="${r}" class="${c}${sug === +r ? ' sug' : ''}">${n}<small>Taste ${i + 1}${sug === +r ? ' · Vorschlag' : ''}</small></button>`).join('')}</div>`;
+function cardFront(cur) {
+  const quiz = S.cardMode === 'quiz', mc = quiz && MC[cur.id];
+  const st = session;
+  const head = `<div class="row" style="justify-content:space-between">${tag(cur.t)}<span class="small mute">${quiz ? (mc ? 'Multiple Choice · ' : 'Eigene Antwort · ') : ''}${st.done + 1} / ${st.done + st.q.length}</span></div>`;
+  if (!quiz) return `${head}<div class="q">${cur.q}</div>
+      ${st.shown ? `<div class="a">${cur.a}</div>${rateRow(-1)}` : `<div style="margin-top:auto"><button class="pri" id="show">Antwort zeigen <span class="small">(Leertaste)</span></button></div>`}`;
+  if (mc) {
+    if (!st.order) st.order = shuffle(mc.o.map((_, i) => i));
+    const picked = st.pick !== undefined && st.pick !== null;
+    return `${head}<div class="q">${mc.q ? esc(mc.q) : cur.q}</div>
+      <div class="mc" role="group" aria-label="Antwortmöglichkeiten">${st.order.map((oi, k) => {
+        const cls = !picked ? '' : oi === 0 ? 'ok' : oi === st.pick ? 'bad' : 'dim';
+        return `<button data-mc="${oi}" class="${cls}" ${picked ? 'disabled' : ''}><b>${'ABCD'[k]}</b> ${esc(mc.o[oi])}</button>`; }).join('')}</div>
+      ${picked ? `<div class="${st.pick === 0 ? 'ans' : 'pit'}"><b>${st.pick === 0 ? 'Richtig!' : 'Leider falsch.'}</b> Ausführliche Antwort:</div><div class="a">${cur.a}</div>${rateRow(st.pick === 0 ? 2 : 0)}`
+        : `<p class="small mute" style="margin:0">Tasten 1–4 wählen A–D.</p>`}`;
+  }
+  // eigene Antwort schreiben
+  if (!st.shown) return `${head}<div class="q">${cur.q}</div>
+      <label class="small mute" for="cardans">Deine Antwort</label>
+      <textarea id="cardans" rows="4" placeholder="Antwort in eigenen Worten …">${esc(st.typed || '')}</textarea>
+      <div class="row"><button class="pri" id="check">Antwort prüfen <span class="small">(Strg + Enter)</span></button><button id="skip">Weiß ich nicht</button></div>`;
+  const v = st.verdict;
+  const sug = v ? ({richtig: 2, teilweise: 1, falsch: 0})[v.urteil] ?? -1 : (st.typed ? -1 : 0);
+  return `${head}<div class="q">${cur.q}</div>
+      ${st.typed ? `<div class="mine"><b>Deine Antwort:</b><div class="pre"></div></div>` : ''}
+      <div class="a"><b>Musterantwort:</b><br>${cur.a}</div>
+      <div id="verdict">${v ? `<div class="${v.urteil === 'richtig' ? 'ans' : v.urteil === 'teilweise' ? 'hint' : 'pit'}"><b>Claude: ${esc(v.urteil)}.</b> <span class="fbt"></span></div>`
+        : st.typed && sample ? `<div class="row"><button id="judge">Von Claude bewerten lassen</button><span class="small mute" id="jstat"></span></div>`
+        : `<p class="small mute" style="margin:0">Vergleiche selbst und bewerte dich:</p>`}</div>
+      ${rateRow(sug)}`;
+}
 function renderCards(topic) {
   if (!session || session.topic !== (topic || '')) startSession(topic, 'faellig');
   const boxes = [0, 1, 2, 3, 4, 5].map(b => CARDS.filter(c => (!topic || c.t === topic) && ((S.cards[c.id]?.b) || 0) === b).length);
   const cur = session.q[0] ? CARDS.find(c => c.id === session.q[0]) : null;
+  const quiz = S.cardMode === 'quiz';
   view.innerHTML = `
   <h1>Karteikarten</h1>
+  <div class="seg" role="group" aria-label="Lernmodus">
+   <a href="#" data-cm="flip" aria-current="${!quiz}">Durchgehen <small>umdrehen &amp; selbst bewerten</small></a>
+   <a href="#" data-cm="quiz" aria-current="${quiz}">Abfragen <small>Antwort schreiben oder Multiple Choice</small></a>
+  </div>
   <div class="chips" style="margin:10px 0 14px">
    <a href="#karten"><button class="chip" aria-pressed="${!topic}">Alle Kapitel</button></a>
    ${T.map(t => `<a href="#karten-${t.id}"><button class="chip" aria-pressed="${topic === t.id}">${t.nr}. ${esc(t.name)}</button></a>`).join('')}
   </div>
   <div class="hero">
    <div>
-    ${cur ? `<div class="flash" id="flash">
-      <div class="row" style="justify-content:space-between">${tag(cur.t)}<span class="small mute">${session.done + 1} / ${session.done + session.q.length}</span></div>
-      <div class="q">${cur.q}</div>
-      ${session.shown ? `<div class="a">${cur.a}</div>
-      <div class="rate">
-       <button data-r="0" class="red">Nochmal<small>Taste 1</small></button>
-       <button data-r="1">Schwer<small>Taste 2</small></button>
-       <button data-r="2" class="pri">Gut<small>Taste 3</small></button>
-       <button data-r="3">Leicht<small>Taste 4</small></button>
-      </div>` : `<div style="margin-top:auto"><button class="pri" id="show">Antwort zeigen <span class="small">(Leertaste)</span></button></div>`}
-     </div>` : `<div class="flash"><div class="q">Fertig für jetzt! 🎉</div><p>${session.total ? `Du hast ${session.done} Karten wiederholt.` : 'In dieser Auswahl ist gerade nichts fällig.'} Wähle unten einen anderen Modus oder ein Kapitel.</p></div>`}
+    ${cur ? `<div class="flash" id="flash">${cardFront(cur)}</div>`
+      : `<div class="flash"><div class="q">Fertig für jetzt! 🎉</div><p>${session.total ? `Du hast ${session.done} Karten wiederholt.` : 'In dieser Auswahl ist gerade nichts fällig.'} Wähle unten einen anderen Modus oder ein Kapitel.</p></div>`}
     <div class="row" style="margin-top:14px">
      <button data-m="faellig">Fällige + neue</button>
      <button data-m="schwach">Nur schwache Karten</button>
@@ -238,15 +271,57 @@ function renderCards(topic) {
    </div>
    <div class="box">
     <h3>Lernkartei</h3>
-    <p class="small mute">Karten wandern bei „Gut“ ein Fach weiter und kommen später wieder (1, 2, 4, 8, 16 Tage). „Nochmal“ schickt sie zurück in Fach 1.</p>
+    <p class="small mute">Karten wandern bei „Gut“ ein Fach weiter und kommen später wieder (1, 2, 4, 8, 16 Tage). „Nochmal“ schickt sie zurück in Fach 1. Im Abfrage-Modus schlägt die App eine Bewertung vor; du entscheidest.</p>
     ${boxes.map((n, b) => `<div class="chap" style="grid-template-columns:minmax(0,7em) minmax(0,1fr) auto"><span>${b === 0 ? 'Neu' : 'Fach ' + b}</span><div class="bar"><i style="width:${Math.min(100, n / Math.max(1, CARDS.length) * 250)}%;background:${b === 0 ? 'var(--line)' : b < 3 ? 'var(--mid)' : 'var(--ok)'}"></i></div><span class="small">${n}</span></div>`).join('')}
+    <p class="small mute" style="margin:12px 0 0">${Object.keys(MC).length} Karten haben eine Multiple-Choice-Variante, die übrigen ${CARDS.length - Object.keys(MC).length} fragen eine eigene Antwort ab.</p>
     <div class="row" style="margin-top:14px"><label for="npd" class="small">Neue Karten pro Sitzung</label><input id="npd" type="number" min="1" max="100" value="${S.newPerDay}" style="width:90px"></div>
    </div>
   </div>`;
+  const pre = view.querySelector('.mine .pre'); if (pre) pre.textContent = session.typed;
+  const fbt = view.querySelector('.fbt'); if (fbt && session.verdict) fbt.textContent = session.verdict.feedback || '';
+  view.querySelectorAll('[data-cm]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); S.cardMode = a.dataset.cm; resetCard(); save(); renderCards(topic); }));
   $('#show')?.addEventListener('click', () => { session.shown = true; renderCards(topic); });
+  view.querySelectorAll('[data-mc]').forEach(b => b.addEventListener('click', () => { session.pick = +b.dataset.mc; renderCards(topic); }));
+  const ta = $('#cardans');
+  if (ta) {
+    ta.addEventListener('input', () => { session.typed = ta.value; });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); checkCard(topic, cur); } });
+    if (!matchMedia('(pointer: coarse)').matches) ta.focus();
+  }
+  $('#check')?.addEventListener('click', () => checkCard(topic, cur));
+  $('#skip')?.addEventListener('click', () => { session.typed = ''; session.shown = true; renderCards(topic); });
+  $('#judge')?.addEventListener('click', () => judgeCard(topic, cur));
   view.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => rate(+b.dataset.r, topic)));
   view.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { startSession(topic, b.dataset.m); renderCards(topic); }));
   $('#npd').addEventListener('change', e => { S.newPerDay = Math.max(1, Math.min(100, +e.target.value || 15)); save(); });
+}
+function resetCard() { if (session) { session.shown = false; session.pick = null; session.order = null; session.typed = ''; session.verdict = null; } }
+function checkCard(topic, cur) {
+  session.typed = ($('#cardans')?.value || '').trim();
+  session.shown = true;
+  renderCards(topic);
+  if (session.typed && sample) judgeCard(topic, cur);
+}
+async function judgeCard(topic, cur) {
+  const id = cur.id, stat = $('#jstat'), btn = $('#judge');
+  if (btn) btn.disabled = true;
+  if (stat) stat.textContent = 'Claude vergleicht deine Antwort …';
+  try {
+    const r = await sample.json(`Du korrigierst eine Karteikarte im Modul Algorithmen und Datenstrukturen 2.
+Frage: ${strip(cur.q)}
+Musterantwort: ${strip(cur.a)}
+Antwort der/des Studierenden: ${session.typed}
+
+Beurteile, ob die Antwort inhaltlich stimmt. Andere Formulierungen sind in Ordnung; fehlende Kernpunkte machen sie „teilweise“, inhaltliche Fehler „falsch“.
+Antworte nur mit JSON: {"urteil": "richtig" | "teilweise" | "falsch", "feedback": "1–3 Sätze auf Deutsch: was stimmt, was fehlt oder falsch ist"}`);
+    if (!session || session.q[0] !== id) return;
+    const u = ['richtig', 'teilweise', 'falsch'].includes(r?.urteil) ? r.urteil : 'teilweise';
+    session.verdict = {urteil: u, feedback: String(r?.feedback || '').slice(0, 800)};
+    renderCards(topic);
+  } catch (e) {
+    if (stat) stat.textContent = e?.code === 'rate_limited' ? 'Gerade zu viele Anfragen – bewerte dich selbst.' : 'Claude ist gerade nicht verfügbar – bewerte dich selbst.';
+    if (btn) btn.disabled = false;
+  }
 }
 function rate(r, topic) {
   const id = session.q.shift();
@@ -259,13 +334,17 @@ function rate(r, topic) {
   c.n = (c.n || 0) + 1; c.last = t;
   S.cards[id] = c;
   if (r !== 0) session.done++;
-  session.shown = false;
+  resetCard();
   logDay(); save(); renderCards(topic);
 }
 addEventListener('keydown', e => {
-  if (!location.hash.startsWith('#karten') || !session || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
-  if (e.key === ' ' && !session.shown && session.q.length) { e.preventDefault(); session.shown = true; route(); }
-  else if (session.shown && '1234'.includes(e.key) && e.key) rate(+e.key - 1, (location.hash.split('-')[1]));
+  if (!location.hash.startsWith('#karten') || !session || !session.q.length || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  const topic = location.hash.split('-')[1];
+  const answered = session.shown || (session.pick !== null && session.pick !== undefined);
+  const mcOpen = S.cardMode === 'quiz' && MC[session.q[0]] && !answered;
+  if (mcOpen && '1234'.includes(e.key) && e.key && session.order) { session.pick = session.order[+e.key - 1]; renderCards(topic); }
+  else if (e.key === ' ' && S.cardMode !== 'quiz' && !session.shown) { e.preventDefault(); session.shown = true; route(); }
+  else if (answered && '1234'.includes(e.key) && e.key) rate(+e.key - 1, topic);
 });
 
 // ================= Themen =================
@@ -334,7 +413,7 @@ let timerEnd = 0, timerInt = null;
 function renderExam(id) {
   const e = EXAMS.find(x => x.id === id); if (!e) return renderExams();
   const ps = PARTS.filter(p => p.exam === e);
-  const got = ps.reduce((a, p) => a + p.pts * sVal(S.parts[p.key]), 0);
+  const got = ps.reduce((a, p) => a + p.pts * pVal(p.key, S.parts[p.key]), 0);
   view.innerHTML = `<p><a href="#klausuren">← Alle Klausuren</a></p>
   <h1>${esc(e.title)}</h1>
   <p class="mute">${esc(e.sem)} · ${e.total} Punkte · ${e.minutes} Minuten · Lösung: ${esc(e.source)}</p>
@@ -384,7 +463,7 @@ function partEl(key, p, task, exam, kind) {
   head.innerHTML = `<h4><span class="dot"></span>${isEx ? esc(p.title) + ' ' + tag(p.topic) : esc(p.id) + ')'} ${p.pts ? `<span class="small mute">${p.pts} P.</span>` : ''}</h4>
      <div>${esc(p.q)}</div>
      ${p.img ? `<figure><img src="${p.img}" alt="Abbildung"></figure>` : ''}`;
-  solvePanel(solve, key, p, task, exam);
+  solvePanel(solve, key, p, task, exam, {kind, store, redraw: () => el._draw && el._draw()});
   const draw = () => {
     const st = store[key];
     head.querySelector('.dot').className = 'dot ' + (st === undefined ? '' : 's' + st);
@@ -392,16 +471,17 @@ function partEl(key, p, task, exam, kind) {
       sol.innerHTML = `<p class="small mute" style="margin:8px 0 0">Klausursimulation läuft: Hinweise, Lösungen und Bewertung erscheinen, wenn du die Simulation beendest.</p>`;
       return;
     }
+    const g = S.gf[key];
     sol.innerHTML = `
      ${hint && p.hint ? `<div class="hint"><b>Hinweis:</b> ${esc(p.hint)}</div>` : ''}
      ${shown ? `<ol class="steps">${steps.slice(0, shown).map(x => `<li>${x}</li>`).join('')}</ol>` : ''}
      ${shown >= steps.length && shown ? `<div class="ans"><b>Ergebnis:</b> ${esc(p.answer || '')}</div>${p.pitfall ? `<div class="pit"><b>Achtung:</b> ${esc(p.pitfall)}</div>` : ''}` : ''}
      <div class="row" style="margin-top:8px">
       ${p.hint && !hint ? `<button data-a="hint">Hinweis</button>` : ''}
-      ${shown < steps.length ? `<button data-a="next" class="pri">${shown ? 'Nächster Schritt' : 'Lösung Schritt für Schritt'}</button><button data-a="all">Alles zeigen</button>` : `<button data-a="hide">Lösung verbergen</button>`}
+      ${shown < steps.length ? `<button data-a="next">${shown ? 'Nächster Schritt' : 'Lösung Schritt für Schritt'}</button><button data-a="all">Alles zeigen</button>` : `<button data-a="hide">Lösung verbergen</button>`}
       <button data-a="tutor" class="tbtn" ${sample ? '' : 'hidden'}>Frag Claude</button>
      </div>
-     <div class="row" style="margin-top:10px"><span class="small mute">Wie lief es?</span>
+     <div class="row" style="margin-top:10px"><span class="small mute">${g ? `Bewertet mit ${fmtP(g.p)} / ${fmtP(g.m)} P. – oder selbst einschätzen:` : 'Wie lief es?'}</span>
       <span class="st">
        <button class="s2" data-s="2" aria-pressed="${st === 2}">Gelöst</button>
        <button class="s1" data-s="1" aria-pressed="${st === 1}">Teilweise</button>
@@ -418,8 +498,9 @@ function partEl(key, p, task, exam, kind) {
     }));
     sol.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
       const v = +b.dataset.s;
-      if (store[key] === v) delete store[key]; else { store[key] = v; logDay(); }
-      save(); draw();
+      if (store[key] === v && !S.gf[key]) delete store[key]; else { store[key] = v; logDay(); }
+      delete S.gf[key];
+      save(); draw(); el._grade && el._grade();
       if (kind === 'exam') updateExamHeader(exam);
     }));
   };
@@ -429,22 +510,25 @@ function partEl(key, p, task, exam, kind) {
 }
 
 // ================= Selbst lösen: Text und Zeichnung =================
-function solvePanel(box, key, p, task, exam) {
+const fmtP = x => String(Math.round(x * 2) / 2).replace('.', ',');
+function solvePanel(box, key, p, task, exam, ctx) {
   box.className = 'solve';
   const bg = p.img || (task && (task.img || (task.parts || []).map(x => x.img).find(Boolean))) || '';
   const hasTxt = !!S.ans[key], hasDrw = !!(DRW[key] && DRW[key].s.length);
+  const maxP = p.pts || 10;
+  const fid = 'a-' + key.replace(/\W/g, '_');
   box.innerHTML = `<div class="row">
      <button data-o="txt" aria-expanded="${hasTxt}">Selbst lösen</button>
      <button data-o="drw" aria-expanded="${hasDrw}">Zeichenfläche</button>
+     <button data-o="submit" class="pri">Lösung abgeben</button>
      <span class="small mute sv"></span></div>
     <div class="stxt" ${hasTxt ? '' : 'hidden'}>
-     <label class="small mute" for="a-${key.replace(/\W/g, '_')}">Deine Lösung (wird automatisch gespeichert)</label>
-     <textarea id="a-${key.replace(/\W/g, '_')}" rows="5" placeholder="Schreib deinen Lösungsweg hier hinein, z.B. Zertifikat, Reduktion, Flusswerte …"></textarea>
-     <div class="row" style="margin-top:8px"><button data-o="check" class="tbtn" ${sample ? '' : 'hidden'}>Von Claude korrigieren lassen</button></div>
-     <div class="out small"></div></div>
-    <div class="sdrw" ${hasDrw ? '' : 'hidden'}></div>`;
-  const ta = box.querySelector('textarea'), sv = box.querySelector('.sv'), out = box.querySelector('.out');
-  const txt = box.querySelector('.stxt'), drw = box.querySelector('.sdrw');
+     <label class="small mute" for="${fid}">Deine Lösung (wird automatisch gespeichert)</label>
+     <textarea id="${fid}" rows="5" placeholder="Schreib deinen Lösungsweg hier hinein, z.B. Zertifikat, Reduktion, Flusswerte …"></textarea></div>
+    <div class="sdrw" ${hasDrw ? '' : 'hidden'}></div>
+    <div class="grade" aria-live="polite"></div>`;
+  const ta = box.querySelector('textarea'), sv = box.querySelector('.sv'), gbox = box.querySelector('.grade');
+  const txt = box.querySelector('.stxt'), drw = box.querySelector('.sdrw'), sub = box.querySelector('[data-o=submit]');
   ta.value = S.ans[key] || '';
   const mark = () => {
     const n = [S.ans[key] ? 'Text' : '', DRW[key] && DRW[key].s.length ? 'Skizze' : ''].filter(Boolean);
@@ -452,33 +536,144 @@ function solvePanel(box, key, p, task, exam) {
   };
   mark();
   let t = null;
-  ta.addEventListener('input', () => {
-    clearTimeout(t);
-    t = setTimeout(() => {
-      const v = ta.value;
-      if (v.trim()) S.ans[key] = v; else delete S.ans[key];
-      save(); mark();
-    }, 500);
-  });
+  const commitText = () => { clearTimeout(t); const v = ta.value; if (v.trim()) S.ans[key] = v; else delete S.ans[key]; save(); mark(); };
+  ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(commitText, 500); });
   let pad = null;
   if (hasDrw) pad = sketch(drw, key, bg, mark);
-  box.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', async () => {
+
+  // Ergebnis einer Abgabe anzeigen (Inhalte von Claude nur als Text)
+  const showGrade = () => {
+    const g = S.gf[key];
+    gbox.innerHTML = '';
+    if (!g) return;
+    const f = g.p / g.m;
+    const d = document.createElement('div');
+    d.className = 'gres ' + (f >= 0.85 ? 'ok' : f >= 0.35 ? 'mid' : 'bad');
+    d.innerHTML = `<div class="row" style="justify-content:space-between"><b class="gp"></b><span class="small mute gby"></span></div>`;
+    d.querySelector('.gp').textContent = `${fmtP(g.p)} / ${fmtP(g.m)} Punkte`;
+    d.querySelector('.gby').textContent = (g.by === 'claude' ? 'bewertet von Claude' : 'selbst bepunktet') + (g.ts ? ' · ' + new Date(g.ts).toLocaleDateString('de-DE') : '');
+    const list = (arr, cls, title) => {
+      if (!arr || !arr.length) return;
+      const h = document.createElement('div'); h.className = 'small'; h.style.marginTop = '8px'; h.innerHTML = `<b>${title}</b>`;
+      const ul = document.createElement('ul'); ul.className = cls;
+      arr.forEach(x => { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); });
+      d.append(h, ul);
+    };
+    list(g.r, 'good', 'Richtig');
+    list(g.f, 'miss', 'Fehlt oder falsch');
+    if (g.t) { const tp = document.createElement('p'); tp.className = 'small'; tp.style.margin = '8px 0 0'; tp.textContent = 'Tipp: ' + g.t; d.appendChild(tp); }
+    const row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '10px';
+    row.innerHTML = `<button data-g="again">Erneut abgeben</button><button data-g="del">Bewertung löschen</button>`;
+    row.querySelector('[data-g=again]').onclick = () => submit();
+    row.querySelector('[data-g=del]').onclick = () => { delete S.gf[key]; delete ctx.store[key]; save(); showGrade(); after(); };
+    d.appendChild(row);
+    gbox.appendChild(d);
+  };
+  box.parentElement._grade = showGrade;
+  const after = () => { ctx.redraw(); if (ctx.kind === 'exam' && exam) updateExamHeader(exam); };
+  const setGrade = (pts, extra) => {
+    const pv = Math.max(0, Math.min(maxP, Math.round(pts * 2) / 2));
+    S.gf[key] = Object.assign({p: pv, m: maxP, ts: Date.now()}, extra);
+    const f = pv / maxP;
+    ctx.store[key] = f >= 0.85 ? 2 : f >= 0.35 ? 1 : 0;
+    logDay(); save(); showGrade(); after();
+  };
+  // Ohne Claude: Musterergebnis zeigen und selbst bepunkten
+  const selfForm = note => {
+    gbox.innerHTML = `<div class="gres">
+      ${note ? `<p class="small mute" style="margin:0 0 8px">${esc(note)}</p>` : ''}
+      <div class="ans" style="margin-top:0"><b>Ergebnis der Musterlösung:</b> ${esc(p.answer || '')}</div>
+      <p class="small" style="margin:6px 0">Vergleiche mit deiner Lösung (die Schritte findest du unter „Lösung Schritt für Schritt“) und vergib dir Punkte.</p>
+      <div class="row"><label class="small" for="${fid}-p">Deine Punkte (0–${maxP})</label>
+       <input id="${fid}-p" type="number" min="0" max="${maxP}" step="0.5" style="width:100px">
+       <button class="pri" data-g="save">Punkte speichern</button><button data-g="x">Abbrechen</button></div></div>`;
+    gbox.querySelector('[data-g=save]').onclick = () => {
+      const v = parseFloat(String(gbox.querySelector('input').value).replace(',', '.'));
+      if (isNaN(v)) { gbox.querySelector('input').focus(); return; }
+      setGrade(v, {by: 'selbst'});
+    };
+    gbox.querySelector('[data-g=x]').onclick = showGrade;
+  };
+  async function submit() {
+    commitText();
+    const text = (S.ans[key] || '').trim(), hasSk = !!(DRW[key] && DRW[key].s.length);
+    if (!text && !hasSk) {
+      txt.hidden = false; box.querySelector('[data-o=txt]').setAttribute('aria-expanded', 'true');
+      gbox.innerHTML = `<p class="small pitline">Schreib oder zeichne zuerst deine Lösung, dann kannst du sie abgeben.</p>`;
+      ta.focus(); return;
+    }
+    if (ctx.kind === 'exam' && timerEnd) { gbox.innerHTML = `<p class="small mute">Während der Klausursimulation wird nicht korrigiert. Beende die Simulation und gib dann ab – deine Lösung bleibt gespeichert.</p>`; return; }
+    if (!sample) { selfForm('Claude ist hier nicht verfügbar – bewerte deine Lösung selbst.'); return; }
+    let images;
+    if (hasSk && sampleImgs) { try { const b = await drawingBlob(key, bg); if (b) images = [b]; } catch (e) {} }
+    gbox.innerHTML = `<p class="small mute">Claude korrigiert deine Lösung … (das kann bis zu einer Minute dauern)</p>`;
+    sub.disabled = true;
+    const prompt = `Du bist Korrektor:in für die Klausur „Algorithmen und Datenstrukturen 2“ (Goethe-Universität Frankfurt).
+${exam ? 'Klausur: ' + exam.title + ', Aufgabe ' + task.id + ' (' + task.title + ')' : 'Übungsaufgabe: ' + (p.title || '')}
+${task && task.intro ? 'Kontext der Aufgabe: ' + task.intro + '\n' : ''}Teilaufgabe: ${p.q}
+Maximal erreichbare Punkte: ${maxP}
+
+Musterlösung (Schritte): ${strip((p.steps || []).join(' | '))}
+Ergebnis der Musterlösung: ${p.answer || ''}
+
+Lösung der/des Studierenden (Text):
+${text || '(kein Text)'}
+${images ? '\nZusätzlich ist die Skizze der/des Studierenden als Bild angehängt (ggf. auf die Abbildung der Aufgabe gezeichnet). Bewerte sie mit.' : hasSk ? '\n(Es gibt eine Skizze, die hier nicht übermittelt werden konnte – bewerte nur den Text.)' : ''}
+
+Bewerte fair wie in einer echten Klausurkorrektur: Teilpunkte in 0,5er-Schritten für richtige Teilschritte; ein anderer, korrekter Lösungsweg zählt voll; reine Ergebnisse ohne verlangte Begründung bekommen nur Teilpunkte; Fehler in der Musterlösung nicht zu Lasten der/des Studierenden.
+Antworte nur mit JSON:
+{"punkte": Zahl zwischen 0 und ${maxP}, "richtig": ["kurze Punkte, was stimmt"], "fehler": ["kurze Punkte, was fehlt oder falsch ist"], "tipp": "ein konkreter Satz, wie man es verbessert"}
+Alle Texte auf Deutsch, je höchstens 25 Wörter.`;
+    try {
+      const r = await sample.json(prompt, images ? {images, cache: false} : {cache: false});
+      const pts = Number(r && r.punkte);
+      if (!isFinite(pts)) throw {code: 'invalid_json'};
+      const cut = a => Array.isArray(a) ? a.slice(0, 6).map(x => String(x).slice(0, 300)) : [];
+      setGrade(pts, {by: 'claude', r: cut(r.richtig), f: cut(r.fehler), t: String(r.tipp || '').slice(0, 400)});
+    } catch (e) {
+      selfForm(e?.code === 'rate_limited' ? 'Gerade zu viele Anfragen an Claude – bewerte dich selbst oder versuch es später erneut.'
+        : e?.code === 'not_granted' ? 'Claude wurde für diese App nicht erlaubt – bewerte dich selbst.'
+        : 'Die Korrektur hat nicht geklappt – bewerte dich selbst oder versuch es erneut.');
+    }
+    sub.disabled = false;
+  }
+  showGrade();
+  box.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => {
     const o = b.dataset.o;
     if (o === 'txt') { txt.hidden = !txt.hidden; b.setAttribute('aria-expanded', !txt.hidden); if (!txt.hidden) ta.focus(); }
     else if (o === 'drw') {
       drw.hidden = !drw.hidden; b.setAttribute('aria-expanded', !drw.hidden);
       if (!drw.hidden && !pad) pad = sketch(drw, key, bg, mark);
       if (!drw.hidden && pad) pad.fit();
-    } else if (o === 'check') {
-      if (!sample) return;
-      const user = ta.value.trim() + (DRW[key] && DRW[key].s.length ? '\n(Hinweis: Es gibt zusätzlich eine Skizze, die hier nicht mitgeschickt wird.)' : '');
-      out.textContent = 'Claude liest deine Lösung …';
-      b.disabled = true;
-      try { await sample(tutorPrompt('check', p, task, exam, user), {onText: ({text}) => { out.textContent = text; }}); }
-      catch (err) { out.textContent = err?.code === 'rate_limited' ? 'Gerade zu viele Anfragen – bitte kurz warten.' : 'Claude ist hier gerade nicht verfügbar.'; }
-      b.disabled = false;
-    }
+    } else if (o === 'submit') submit();
   }));
+}
+
+// Zeichnung als PNG (für die Korrektur durch Claude)
+async function drawingBlob(key, bgSrc) {
+  const d = DRW[key]; if (!d || !d.s.length) return null;
+  const W = 1000, H = Math.round(W * (d.a || 0.62));
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, W, H);
+  if (d.bg && bgSrc) {
+    const im = new Image(); im.src = bgSrc;
+    await new Promise(r => { im.onload = r; im.onerror = r; if (im.complete) r(); });
+    if (im.naturalWidth) o.drawImage(im, 0, 0, W, H);
+  }
+  const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
+  const c = layer.getContext('2d'), f = W / 2000;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  d.s.forEach(st => {
+    const pt = st.p; if (pt.length < 2) return;
+    c.globalCompositeOperation = st.e ? 'destination-out' : 'source-over';
+    c.strokeStyle = st.c; c.lineWidth = st.w * W / 1000 * (st.e ? 3 : 1);
+    c.beginPath(); c.moveTo(pt[0] * f, pt[1] * f);
+    if (pt.length === 2) c.lineTo(pt[0] * f + 0.01, pt[1] * f);
+    for (let i = 2; i < pt.length; i += 2) c.lineTo(pt[i] * f, pt[i + 1] * f);
+    c.stroke();
+  });
+  o.drawImage(layer, 0, 0);
+  return new Promise(r => out.toBlob(r, 'image/png'));
 }
 
 // Zeichnungen: lokal + (falls verfügbar) je Teilaufgabe ein privates Dokument
@@ -610,18 +805,19 @@ function sketch(box, key, bgSrc, onChange) {
 }
 function updateExamHeader(e) {
   const ps = PARTS.filter(p => p.exam === e);
-  const got = ps.reduce((a, p) => a + p.pts * sVal(S.parts[p.key]), 0);
+  const got = ps.reduce((a, p) => a + p.pts * pVal(p.key, S.parts[p.key]), 0);
   const b = view.querySelector('.row b'); if (b) b.textContent = `${Math.round(got)} / ${e.total} Punkte`;
   const bar = view.querySelector('.bar i'); if (bar) bar.style.width = (got / e.total * 100) + '%';
 }
 
 // ================= Claude als Tutor =================
-let sample = null;
+let sample = null, sampleImgs = false;
 (async () => {
   try {
     if (!window.claude?.use) return;
     sample = await claude.use('sample');
     if (sample) document.querySelectorAll('.tbtn').forEach(b => b.hidden = false);
+    if (sample) { try { sampleImgs = !!(await sample.limits())?.images; } catch (e) {} }
   } catch (e) {}
 })();
 const strip = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };

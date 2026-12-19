@@ -108,6 +108,21 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;bord
 background:linear-gradient(#dde2ea 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,#dde2ea 1px,transparent 1px) 0 0/24px 24px,#fff}
 .stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;background:#fff}
 .stage canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.mc{display:grid;gap:8px}
+.mc button{text-align:left;display:flex;gap:10px;align-items:flex-start;line-height:1.35;padding:12px 14px}
+.mc button b{flex:none;width:1.4em}
+.mc button.ok{background:var(--ok);border-color:var(--ok);color:#fff;opacity:1}
+.mc button.bad{background:var(--red);border-color:var(--red);color:#fff;opacity:1}
+.mc button.dim{opacity:.5}
+.rate button.sug{outline:3px solid var(--mid);outline-offset:2px}
+.mine{background:var(--bg);border-radius:8px;padding:10px 14px}.mine .pre{white-space:pre-wrap;margin-top:4px}
+.grade:empty{display:none}.grade{margin-top:10px}
+.gres{border:1px solid var(--line);border-left-width:5px;border-radius:8px;padding:12px 14px;background:var(--card)}
+.gres.ok{border-left-color:var(--ok)}.gres.mid{border-left-color:var(--mid)}.gres.bad{border-left-color:var(--red)}
+.gres .gp{font-size:18px}
+.gres ul{margin:4px 0 0;padding-left:1.3em}.gres ul li{margin:3px 0}
+.gres ul.good li::marker{content:"✓  ";color:var(--ok)}.gres ul.miss li::marker{content:"✗  ";color:var(--red)}
+.pitline{border-left:4px solid var(--red);padding:6px 12px;margin:0}
 .seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
 .seg a{text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 16px;min-height:44px;display:inline-flex;align-items:center;gap:8px}
 .seg a small{color:var(--mute);font-size:13px}
@@ -139,6 +154,7 @@ background:linear-gradient(#dde2ea 1px,transparent 1px) 0 0/24px 24px,linear-gra
 <main><div class="wrap" id="view"><p>Lädt …</p></div></main>
 <script src="data_topics.js"></script>
 <script src="data_cards.js"></script>
+<script src="data_cards_mc.js"></script>
 <script src="data_exams_2425.js"></script>
 <script src="data_exams_2526.js"></script>
 <script src="data_more.js"></script>

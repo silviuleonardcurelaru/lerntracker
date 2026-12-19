@@ -1,5 +1,5 @@
 # lerntracker-mit-interaktiver-app
-Interaktive Lernapp für **Algorithmen und Datenstrukturen 2** (ALGO2): Karteikarten mit Leitner-Wiederholung, Themenübersichten mit Kochrezepten, ausführlich erklärte Altklausuren (2025, 2026) zum Selbstlösen mit Texteingabe und Zeichenfläche, Übungsblätter aus WiSe 2024/25, 2025/26 und 2026/27, Schnelltest und Fortschrittstracker.
+Interaktive Lernapp für **Algorithmen und Datenstrukturen 2** (ALGO2): Karteikarten mit Leitner-Wiederholung (Durchgehen oder Abfragen per eigener Antwort bzw. Multiple Choice), Themenübersichten mit Kochrezepten, ausführlich erklärte Altklausuren (2025, 2026) zum Selbstlösen mit Texteingabe und Zeichenfläche inkl. Abgabe mit Punktebewertung durch Claude, Übungsblätter aus WiSe 2024/25, 2025/26 und 2026/27, Schnelltest und Fortschrittstracker.
 
 ## Starten
 `index.html` im Browser öffnen. Der Fortschritt wird im `localStorage` gespeichert (und als Claude-Artifact zusätzlich im Konto).
@@ -7,5 +7,5 @@ Interaktive Lernapp für **Algorithmen und Datenstrukturen 2** (ALGO2): Karteika
 ## Dateien
 - `index.html` – Gerüst und Styles
 - `app.js` – gesamte App-Logik
-- `data_topics.js`, `data_cards.js`, `data_exams_2425.js`, `data_exams_2526.js`, `data_more.js` (Blätter 26/27, Schnelltest), `data_ex_older.js` (Blätter 24/25 und 25/26) – Inhalte
+- `data_topics.js`, `data_cards.js`, `data_cards_mc.js` (Multiple Choice), `data_exams_2425.js`, `data_exams_2526.js`, `data_more.js` (Blätter 26/27, Schnelltest), `data_ex_older.js` (Blätter 24/25 und 25/26) – Inhalte
 - `img/` – Abbildungen aus den Klausuren

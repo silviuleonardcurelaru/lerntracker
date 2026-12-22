@@ -23,6 +23,12 @@ const EXSETS = [
   {id: '2526', name: 'WiSe 2025/26', sheets: window.EXERCISES_2526 || [], note: 'Blätter 2–13. Die Lösungen der Blätter 3–13 folgen den offiziellen Musterlösungen („Vorstellung“), Blatt 2 ist selbst ausgearbeitet.'},
   {id: '2425', name: 'WiSe 2024/25', sheets: window.EXERCISES_2425 || [], note: 'Blätter 0–13. Es gibt keine offiziellen Lösungen: Aufgaben, die 2025/26 wiederkamen, übernehmen deren Musterlösung, alle anderen sind selbst ausgearbeitet.'}
 ];
+// Offizielle Punktzahlen der Übungsaufgaben (data_points.js)
+const EXP = window.EX_POINTS || {};
+EXSETS.forEach(set => set.sheets.forEach(s => s.items.forEach(it => {
+  const d = EXP[it.id]; if (!d) return;
+  it.pd = d; it.pts = d.split('+').reduce((a, x) => a + parseFloat(x), 0);
+})));
 const EXITEMS = [];
 EXSETS.forEach(set => set.sheets.forEach(s => s.items.forEach(it => EXITEMS.push(Object.assign({sheet: s.sheet, set: set.id}, it)))));
 
@@ -462,7 +468,7 @@ function partEl(key, p, task, exam, kind) {
   const sol = document.createElement('div');
   const tbox = document.createElement('div'); tbox.className = 'tutorbox';
   el.append(head, solve, sol, tbox);
-  head.innerHTML = `<h4><span class="dot"></span>${isEx ? esc(p.title) + ' ' + tag(p.topic) : esc(p.id) + ')'} ${p.pts ? `<span class="small mute">${p.pts} P.</span>` : ''}</h4>
+  head.innerHTML = `<h4><span class="dot"></span>${isEx ? esc(p.title) + ' ' + tag(p.topic) : esc(p.id) + ')'} ${p.pts ? `<span class="small mute ptag">${fmtP(p.pts)} P.${p.pd && p.pd.includes('+') ? ' (' + esc(p.pd.replace(/\./g, ',').replace(/\+/g, ' + ')) + ')' : ''}</span>` : ''}</h4>
      <div>${esc(p.q)}</div>
      ${p.img ? `<figure><img src="${p.img}" alt="Abbildung"></figure>` : ''}`;
   solvePanel(solve, key, p, task, exam, {kind, store, redraw: () => el._draw && el._draw(), resetSol: () => { shown = 0; hint = false; draw(); }});
@@ -503,7 +509,7 @@ function partEl(key, p, task, exam, kind) {
       if (store[key] === v && !S.gf[key]) delete store[key]; else { store[key] = v; logDay(); }
       delete S.gf[key];
       save(); draw(); el._grade && el._grade();
-      if (kind === 'exam') updateExamHeader(exam);
+      if (kind === 'exam') updateExamHeader(exam); else updateExPts();
     }));
   };
   draw();
@@ -607,7 +613,7 @@ function solvePanel(box, key, p, task, exam, ctx) {
     const d = document.createElement('div');
     d.className = 'gres ' + (f >= 0.85 ? 'ok' : f >= 0.35 ? 'mid' : 'bad');
     d.innerHTML = `<div class="row" style="justify-content:space-between"><b class="gp"></b><span class="small mute gby"></span></div>`;
-    d.querySelector('.gp').textContent = `${fmtP(g.p)} / ${fmtP(g.m)} Punkte`;
+    d.querySelector('.gp').textContent = `${g.by === 'claude' ? 'Dafür würdest du ' : 'Du gibst dir '}${fmtP(g.p)} von ${fmtP(g.m)} Punkten ${g.by === 'claude' ? 'bekommen' : ''}`.trim() + (g.by === 'claude' ? '.' : '.');
     d.querySelector('.gby').textContent = (g.by === 'claude' ? 'bewertet von Claude' : 'selbst bepunktet') + (g.ts ? ' · ' + new Date(g.ts).toLocaleDateString('de-DE') : '');
     const list = (arr, cls, title) => {
       if (!arr || !arr.length) return;
@@ -627,7 +633,7 @@ function solvePanel(box, key, p, task, exam, ctx) {
     gbox.appendChild(d);
   };
   box.parentElement._grade = showGrade;
-  const after = () => { ctx.redraw(); if (ctx.kind === 'exam' && exam) updateExamHeader(exam); };
+  const after = () => { ctx.redraw(); if (ctx.kind === 'exam' && exam) updateExamHeader(exam); else updateExPts(); };
   const setGrade = (pts, extra) => {
     const pv = Math.max(0, Math.min(maxP, Math.round(pts * 2) / 2));
     S.gf[key] = Object.assign({p: pv, m: maxP, ts: Date.now()}, extra);
@@ -668,7 +674,7 @@ function solvePanel(box, key, p, task, exam, ctx) {
     const prompt = `Du bist Korrektor:in für die Klausur „Algorithmen und Datenstrukturen 2“ (Goethe-Universität Frankfurt).
 ${exam ? 'Klausur: ' + exam.title + ', Aufgabe ' + task.id + ' (' + task.title + ')' : 'Übungsaufgabe: ' + (p.title || '')}
 ${task && task.intro ? 'Kontext der Aufgabe: ' + task.intro + '\n' : ''}Teilaufgabe: ${p.q}
-Maximal erreichbare Punkte: ${maxP}
+Maximal erreichbare Punkte: ${maxP}${p.pd && p.pd.includes('+') ? ' (verteilt auf die Teilaufgaben: ' + p.pd + ')' : ''}
 
 Musterlösung (Schritte): ${strip((p.steps || []).join(' | '))}
 Ergebnis der Musterlösung: ${p.answer || ''}
@@ -929,17 +935,31 @@ function renderEx(setId) {
   <div class="seg" role="group" aria-label="Semester wählen">${EXSETS.map(x => {
     const n = EXITEMS.filter(i => i.set === x.id), d = n.filter(i => S.ex[i.id] !== undefined).length;
     return `<a href="#uebungen-${x.id}" aria-current="${x === set}">${esc(x.name)} <small>${d}/${n.length}</small></a>`; }).join('')}</div>
-  <p class="mute">${esc(set.note)} ${done} von ${items.length} bewertet.</p>
+  <p class="mute">${esc(set.note)} ${done} von ${items.length} bewertet · <b id="setpts"></b></p>
   <div class="toc" style="margin:12px 0">${set.sheets.map(s => `<a href="#" data-j="b${s.sheet}"><button class="chip">Blatt ${s.sheet}</button></a>`).join('')}</div>
   <div id="ex"></div>`;
   const box = $('#ex');
   set.sheets.forEach(s => {
     const sec = document.createElement('section'); sec.id = 'b' + s.sheet; sec.style.marginTop = '26px';
-    sec.innerHTML = `<h2>Blatt ${s.sheet} <span class="small mute">${esc(set.name)}</span></h2>`;
+    sec.innerHTML = `<h2>Blatt ${s.sheet} <span class="small mute">${esc(set.name)} · <span class="shp" data-sheet="${esc(s.sheet)}"></span></span></h2>`;
     s.items.forEach(it => sec.appendChild(partEl(it.id, it, {id: it.title, title: it.title}, null, 'ex')));
     box.appendChild(sec);
   });
   view.querySelectorAll('[data-j]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); document.getElementById(a.dataset.j)?.scrollIntoView({behavior: 'smooth'}); }));
+  updateExPts();
+}
+// erreichte Punkte je Blatt und Semester (Bewertung von Claude, eigene Punkte oder Selbsteinschätzung)
+function updateExPts() {
+  const tot = document.getElementById('setpts'); if (!tot) return;
+  const set = EXSETS.find(x => x.id === S.exSet) || EXSETS[0];
+  const sum = its => its.reduce((a, it) => [a[0] + (it.pts || 0) * pVal(it.id, S.ex[it.id]), a[1] + (it.pts || 0)], [0, 0]);
+  let all = [0, 0];
+  set.sheets.forEach(s => {
+    const r = sum(s.items); all = [all[0] + r[0], all[1] + r[1]];
+    const el = document.querySelector(`.shp[data-sheet="${CSS.escape(String(s.sheet))}"]`);
+    if (el) el.textContent = `${fmtP(Math.round(r[0] * 2) / 2)} / ${fmtP(r[1])} P.`;
+  });
+  tot.textContent = `${fmtP(Math.round(all[0] * 2) / 2)} von ${fmtP(all[1])} Punkten`;
 }
 
 // ================= Schnelltest =================

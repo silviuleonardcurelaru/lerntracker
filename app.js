@@ -200,7 +200,7 @@ function examCard(e) {
   const got = ps.reduce((a, p) => a + p.pts * pVal(p.key, S.parts[p.key]), 0);
   const done = ps.filter(p => S.parts[p.key] !== undefined).length;
   return `<a class="box examcard" href="#klausur-${e.id}">
-   <h3>${esc(e.title)}</h3><div class="small mute">${esc(e.sem)} · ${e.total} Punkte · ${e.minutes} Min.</div>
+   <h3>${esc(e.title)}</h3><div class="small mute">${esc(e.sem)} · ${e.total} Punkte · ${e.minutes} Min.</div>${e.older ? `<div class="proftag">${esc(e.prof)} · ${e.tasks.length} Aufgaben übernommen</div>` : ''}
    <div class="bar" style="margin:12px 0 6px"><i style="width:${got / e.total * 100}%;background:var(--ok)"></i></div>
    <div class="small">${Math.round(got)} / ${e.total} Punkte · ${done}/${ps.length} Teilaufgaben bearbeitet</div></a>`;
 }
@@ -414,12 +414,15 @@ document.addEventListener('click', e => {
 function renderExams(topic) {
   const ps = topic ? PARTS.filter(p => p.topic === topic) : null;
   view.innerHTML = `<h1>Altklausuren</h1>
-  <p class="mute">Jede Teilaufgabe: erst selbst versuchen, dann Hinweis, dann Lösung Schritt für Schritt aufdecken und ehrlich bewerten. Lösungen 2025 nach offizieller Skizze (ausführlich ergänzt), 2026 selbst ausgearbeitet.</p>
+  <p class="mute">Jede Teilaufgabe: erst selbst versuchen, dann Hinweis, dann Lösung Schritt für Schritt aufdecken und ehrlich bewerten. Lösungen 2025 nach offizieller Skizze (ausführlich ergänzt), 2026 selbst ausgearbeitet; ältere Klausuren nach den offiziellen Lösungsskizzen.</p>
   <div class="chips" style="margin:12px 0 18px">
    <a href="#klausuren"><button class="chip" aria-pressed="${!topic}">Nach Klausur</button></a>
    ${T.map(t => `<a href="#klausuren-${t.id}"><button class="chip" aria-pressed="${topic === t.id}">${esc(t.name)}</button></a>`).join('')}
   </div>
-  ${topic ? `<h2>${esc(TOP[topic].name)}: alle Aufgaben</h2><div id="parts"></div>` : `<div class="grid g3">${EXAMS.map(examCard).join('')}</div>`}`;
+  ${topic ? `<h2>${esc(TOP[topic].name)}: alle Aufgaben</h2><div id="parts"></div>` : `<h2>Prof. Srivastav (WiSe 2024/25 und 2025/26)</h2><div class="grid g3">${EXAMS.filter(e => !e.older).map(examCard).join('')}</div>
+   <h2 class="olderhead">Ältere Klausuren anderer Professoren (WiSe 2020/21 – 2023/24)</h2>
+   <p class="small mute">Nur die Aufgaben, deren Thema auch in den Klausuren 2024/25 und 2025/26 vorkommt (Sortieren, Komplexität/NP, Entscheidbarkeit, Flüsse, LP, Approximation/Matching). Weggelassen wurden z. B. Turingmaschinen-Simulation, Radix Sort, Scheduling, amortisierte Analyse und Floyd-Warshall. Die Aufgabennummern entsprechen dem Original, daher fehlen manche Nummern; die Punktzahl ist die Summe der übernommenen Teilaufgaben.</p>
+   <div class="grid g3">${EXAMS.filter(e => e.older).map(examCard).join('')}</div>`}`;
   if (topic) {
     const box = $('#parts');
     let last = null;
@@ -444,8 +447,9 @@ function renderExam(id) {
   view.innerHTML = `<p><a href="#klausuren">← Alle Klausuren</a></p>
   <h1>${esc(e.title)}</h1>
   <p class="mute">${esc(e.sem)} · ${e.total} Punkte · ${e.minutes} Minuten · Lösung: ${esc(e.source)}</p>
+  ${e.older ? `<p class="small mute">Klausur von ${esc(e.prof)} (Original ${e.orig} Punkte). Übernommen wurden nur Aufgaben zu Themen, die auch 2024/25 und 2025/26 drankamen; die Simulationszeit ist entsprechend gekürzt.</p>` : ''}
   <div class="row" style="margin:10px 0 6px"><b>${Math.round(got)} / ${e.total} Punkte</b> <span class="mute small">(gelöst = volle, teilweise = halbe Punkte)</span>
-   <button id="sim">${timerEnd ? 'Simulation beenden' : 'Klausursimulation starten (180 Min.)'}</button></div>
+   <button id="sim">${timerEnd ? 'Simulation beenden' : `Klausursimulation starten (${e.minutes} Min.)`}</button></div>
   <div class="bar" style="margin-bottom:14px"><i style="width:${got / e.total * 100}%;background:var(--ok)"></i></div>
   <div class="toc">${e.tasks.map(t => `<a href="#" data-j="t${esc(t.id)}"><button class="chip">${esc(t.id)}. ${esc(t.title)}</button></a>`).join('')}</div>
   <div id="tasks"></div>`;

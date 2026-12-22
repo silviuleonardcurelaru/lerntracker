@@ -414,7 +414,7 @@ document.addEventListener('click', e => {
 function renderExams(topic) {
   const ps = topic ? PARTS.filter(p => p.topic === topic) : null;
   view.innerHTML = `<h1>Altklausuren</h1>
-  <p class="mute">Jede Teilaufgabe: erst selbst versuchen, dann Hinweis, dann Lösung Schritt für Schritt aufdecken und ehrlich bewerten. Lösungen 2025 nach offizieller Skizze (ausführlich ergänzt), 2026 selbst ausgearbeitet; ältere Klausuren nach den offiziellen Lösungsskizzen.</p>
+  <p class="mute">Jede Teilaufgabe: erst selbst versuchen, dann Hinweis, dann Lösung Schritt für Schritt aufdecken und ehrlich bewerten. Alle Lösungen folgen den offiziellen Lösungsskizzen und sind ausführlich ergänzt.</p>
   <div class="chips" style="margin:12px 0 18px">
    <a href="#klausuren"><button class="chip" aria-pressed="${!topic}">Nach Klausur</button></a>
    ${T.map(t => `<a href="#klausuren-${t.id}"><button class="chip" aria-pressed="${topic === t.id}">${esc(t.name)}</button></a>`).join('')}

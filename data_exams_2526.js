@@ -1,7 +1,7 @@
-// Altklausuren WiSe 2025/26 – keine offizielle Lösung vorhanden, Lösungen selbst ausgearbeitet
+// Altklausuren WiSe 2025/26 – mit den offiziellen Lösungsskizzen abgeglichen
 window.EXAMS = window.EXAMS || [];
 window.EXAMS.push({
-id:"e2602",title:"Erstklausur 24.02.2026",sem:"WiSe 2025/26",total:100,minutes:180,source:"eigene Lösung (keine offizielle Skizze vorhanden)",
+id:"e2602",title:"Erstklausur 24.02.2026",sem:"WiSe 2025/26",total:100,minutes:180,source:"offizielle Lösungsskizze, ausführlich ergänzt (Aufgaben 3 und 8 nach der Version der Lösungsskizze)",
 tasks:[
 {id:"1",title:"Sortieren",topic:"k6",parts:[
  {id:"a",pts:3,q:"Anzahl Vergleiche im Worst Case für Insertion Sort, Merge Sort, Quicksort?",
@@ -18,17 +18,18 @@ tasks:[
   steps:["Zertifikat: Indexmenge I ⊆ {1,…,l} – Länge O(l log l), polynomiell.","Verifizierer: prüft |I| ≤ k und ob jedes Element von U = ⋃ Sᵢ in einem Sᵢ mit i ∈ I liegt.","Laufzeit: Vereinigungen bilden und vergleichen in O((Σ|Sᵢ|)²) – polynomiell."],answer:"Zertifikat = Indexmenge I."},
  {id:"b",pts:6,q:"Beweisen Sie SET-COVER ≤ₚ SMALL-SET-COVER.",
   hint:"Füge zwei neue Elemente hinzu, die nur in eigenen Mengen vorkommen.",
-  steps:["Konstruktion: Neue Elemente a, b ∉ U. Instanz (S₁, …, S_l, {a}, {b}; k' = k + 2). Neues Universum U' = U ∪ {a, b}. Polynomiell (zwei Mengen anhängen).","Größenbedingung: |U'| − 2 = |U|. Jede alte Menge hat |Sⱼ| ≤ |U| ✓; die neuen Mengen haben Größe 1 ≤ |U| (falls U ≠ ∅; den trivialen Fall U = ∅ – immer eine Ja-Instanz – bildet man auf eine feste Ja-Instanz ab).","„⇒“: I überdeckt U mit |I| ≤ k ⇒ I ∪ {l+1, l+2} überdeckt U' mit ≤ k + 2 Mengen.","„⇐“: Eine Überdeckung I' von U' muss {a} und {b} enthalten (nur sie enthalten a, b). Die übrigen ≤ k Mengen sind alte Mengen und überdecken U.","Also: (S, k) ∈ SET-COVER ⇔ (S', k+2) ∈ SMALL-SET-COVER."],
+  steps:["Konstruktion: Neue Elemente a, b ∉ U. Instanz (S₁, …, S_l, {a}, {b}; k' = k + 2). Neues Universum U' = U ∪ {a, b}. Polynomiell (zwei Mengen anhängen).","Größenbedingung: |U'| − 2 = |U|. Jede alte Menge hat |Sⱼ| ≤ |U| ✓; die neuen Mengen haben Größe 1 ≤ |U| (falls U ≠ ∅; den trivialen Fall U = ∅ – immer eine Ja-Instanz – bildet man auf eine feste Ja-Instanz ab).","„⇒“: I überdeckt U mit |I| ≤ k ⇒ I ∪ {l+1, l+2} überdeckt U' mit ≤ k + 2 Mengen.","„⇐“: Eine Überdeckung I' von U' muss {a} und {b} enthalten (nur sie enthalten a, b). Die übrigen ≤ k Mengen sind alte Mengen und überdecken U.","Also: (S, k) ∈ SET-COVER ⇔ (S', k+2) ∈ SMALL-SET-COVER.","Variante der offiziellen Lösungsskizze: vier neue Elemente s₁ … s₄ und zwei Zweiermengen {s₁,s₂}, {s₃,s₄}. Dann ist |U'| − 2 = |U| + 2 und die Größenbedingung gilt immer – auch der Sonderfall U = ∅ entfällt."],
   answer:"Zwei neue Singleton-Mengen {a}, {b}, k' = k + 2."}
 ]},
-{id:"3",title:"Netzwerkfluss",topic:"k3",img:"img/k26a_fluss.png",parts:[
+{id:"3",title:"Netzwerkfluss",topic:"k3",img:"img/k26a_fluss.png",intro:"Kanten (wie in der Lösungsskizze): s→1 (7), s→4 (5), 1→2 (9), 2→3 (3), 3→t (6), t→1 (11), 1→6 (4), 4→t (7), 4→6 (8), 5→4 (3), 6→5 (2), t→6 (8). Achtung: In der gedruckten Klausur (Version 0001) zeigten die Kanten 1–t, 5–6 und 6–t in die andere Richtung; die offizielle Lösung gehört zur hier abgebildeten Version.",parts:[
  {id:"a",pts:6,q:"Geben Sie einen maximalen Fluss an.",
-  steps:["Kanten (abgelesen): s→1 (7), s→4 (5), 1→2 (9), 2→3 (3), 3→t (6), 1→t (11), 1→6 (4), 4→t (7), 4→6 (8), 5→4 (3), 5→6 (2), 6→t (8).","Obere Schranke: Aus s fließen höchstens 7 + 5 = 12 heraus. (Knoten 5 hat keine eingehenden Kanten – er kann nie Fluss bekommen.)","Fluss: s→1→t mit 7, s→4→t mit 5. Alle anderen Kanten 0. Erhaltung in 1 und 4 erfüllt.","Wert 12 = Schranke ⇒ maximal. (Jede andere Aufteilung, z.B. 1→2→3→t mit 3 und 1→t mit 4, ist ebenso richtig.)"],
-  answer:"|f| = 12, z.B. f(s,1) = f(1,t) = 7, f(s,4) = f(4,t) = 5"},
+  steps:["Kanten in t hinein: nur 3→t (6) und 4→t (7). Die Kanten t→1 und t→6 starten in t und helfen nie (Fluss aus t heraus wäre sinnlos).","Weg über 1: s→1→2→3→t – Engpass 2→3 mit 3 ⇒ 3 Einheiten.","Weg über 4: s→4→t – 4→t hat 7, s→4 aber nur 5 ⇒ 5 Einheiten. Damit hat 4→t noch 2 frei.","Diese 2 bekommt 4 über 1→6→5→4: s→1→6→5→4→t, Engpass 6→5 mit 2 ⇒ 2 Einheiten.","Fluss: s→1 5, 1→2 3, 2→3 3, 3→t 3, 1→6 2, 6→5 2, 5→4 2, s→4 5, 4→t 7; alle übrigen Kanten (t→1, 4→6, t→6) 0.","Wert |f| = 3 + 7 = 10. Erhaltung: 1: 5 = 3 + 2 ✓, 4: 5 + 2 = 7 ✓, 6: 2 = 2 ✓, 5: 2 = 2 ✓.","Maximalität: Der Schnitt {s,1,2,6} hat Kapazität 10 (siehe b) ⇒ kein Fluss kann größer sein."],
+  answer:"|f| = 10: s→1 5, 1→2 3, 2→3 3, 3→t 3, 1→6 2, 6→5 2, 5→4 2, s→4 5, 4→t 7, Rest 0"},
  {id:"b",pts:6,q:"Geben Sie zwei verschiedene minimale s-t-Schnitte an.",
-  steps:["S₁ = {s}: Kapazität 7 + 5 = 12 = |f| ⇒ minimal.","Vorsicht: Nach unserer Ablesung des Bildes ist {s} der einzige Schnitt mit Kapazität 12 (per Durchprobieren aller 64 Mengen geprüft): Jeder weitere Knoten in S bringt neue Kanten nach T mit (z.B. S = {s,5}: zusätzlich 5→4 und 5→6 ⇒ 17).","Wenn die Aufgabe trotzdem zwei Schnitte verlangt, prüfe im Original die Kantenrichtungen/Kapazitäten (oft liegt der zweite Schnitt direkt vor t, z.B. falls Kanten in t zusammen 12 ergeben).","Methode für die Klausur: S = von s im Residualgraphen erreichbare Knoten liefert den kleinsten minimalen Schnitt; die Knoten, von denen t im Residualgraphen noch erreichbar ist, bilden T des größten minimalen Schnitts – sind beide verschieden, hat man zwei Schnitte."],
-  answer:"S₁ = {s} (Kapazität 12). Ein zweiter Schnitt mit 12 existiert nach unserer Ablesung nicht – Bild im Original prüfen.",
-  pitfall:"Diese Teilaufgabe passt nicht zu unserer Ablesung; die Methode (kleinster vs. größter minimaler Schnitt) ist aber die erwartete."}
+  hint:"Kleinster minimaler Schnitt: im Residualgraphen von s erreichbare Knoten. Größter: alle Knoten, von denen t im Residualgraphen nicht erreichbar ist.",
+  steps:["Residualgraph zum Fluss aus a): Von s erreichbar sind 1 (s→1 hat Rest 2), 2 (1→2 hat Rest 6) und 6 (1→6 hat Rest 2). 2→3 ist voll, 6→5 ist voll, s→4 ist voll ⇒ S₁ = {s, 1, 2, 6}.","Kapazität δ(S₁): s→4 (5) + 2→3 (3) + 6→5 (2) = 10 ✓. (t→1 und t→6 laufen von T nach S und zählen nicht.)","Zweiter Schnitt: Nimm zusätzlich 4 und 5 dazu: S₂ = {s, 1, 2, 4, 5, 6}. Kanten nach außen: 2→3 (3) + 4→t (7) = 10 ✓.","Beide haben Kapazität 10 = |f| ⇒ beide minimal (Max-Flow-Min-Cut). Per Durchprobieren aller 64 Teilmengen: genau diese zwei Schnitte sind minimal."],
+  answer:"S₁ = {s, 1, 2, 6}, S₂ = {s, 1, 2, 4, 5, 6} (jeweils Kapazität 10)",
+  pitfall:"Kanten von T nach S (hier t→1, t→6) zählen bei der Schnittkapazität nicht mit."}
 ]},
 {id:"4",title:"Satz von König",topic:"k5",intro:"G = (A ∪ B, E) bipartit. Netzwerk N: s→a (Kapazität 1) für a ∈ A, a→b (Kapazität |A|+|B|+1) für {a,b} ∈ E, b→t (Kapazität 1) für b ∈ B. Der Satz von König darf nicht verwendet werden.",parts:[
  {id:"a",pts:4,q:"Beweisen Sie f_max ≤ ν(G).",
@@ -57,10 +58,11 @@ tasks:[
 {id:"8",title:"Lineare Programmierung",topic:"k4",parts:[
  {id:"a",pts:6,q:"P = {x ≥ 0 : Ax ≤ b}, Q = {x ≥ 0 : Bx ≤ c}. Beweisen: P ∩ Q ist ein Polyeder. Widerlegen: P ∪ Q ist ein Polyeder.",
   steps:["P ∩ Q = {x ≥ 0 : (A over B) x ≤ (b over c)} – Matrizen untereinander schreiben ⇒ wieder ein Ungleichungssystem ⇒ Polyeder.","Gegenbeispiel für ∪ (n = 1): P = {x ≥ 0 : x ≤ 1} = [0,1], Q = {x ≥ 0 : −x ≤ −2} = [2,∞).","P ∪ Q enthält 1 und 2, aber nicht 1,5 ⇒ nicht konvex ⇒ kein Polyeder (Polyeder sind konvex)."],answer:"∩: Systeme stapeln. ∪: [0,1] ∪ [2,∞) ist nicht konvex."},
- {id:"b",pts:4,q:"Dual zu (LP₁): max 5x₁ − 3x₂ + 4x₃; x₁ + 2x₂ + x₃ ≤ 8; −3x₃ ≤ 0; x ≥ 0.",
-  steps:["A = ((1, 2, 1), (0, 0, −3)), b = (8, 0), c = (5, −3, 4).","min 8y₁ + 0·y₂.","Spalte x₁: y₁ ≥ 5. Spalte x₂: 2y₁ ≥ −3. Spalte x₃: y₁ − 3y₂ ≥ 4.","y₁, y₂ ≥ 0."],answer:"min 8y₁ s.d. y₁ ≥ 5, 2y₁ ≥ −3, y₁ − 3y₂ ≥ 4, y ≥ 0"},
+ {id:"b",pts:4,q:"Dual zu (LP₁): max 5x₁ − 3x₂ + 4x₃; x₁ + 2x₂ + x₃ ≤ 8; x₁ − 3x₃ ≤ 0; x ≥ 0. (Version der Lösungsskizze – in der gedruckten Klausur fehlte x₁ in der zweiten Zeile.)",
+  steps:["A = ((1, 2, 1), (1, 0, −3)), b = (8, 0), c = (5, −3, 4).","min 8y₁ + 0·y₂ = min 8y₁.","Spalte x₁ (1, 1): y₁ + y₂ ≥ 5. Spalte x₂ (2, 0): 2y₁ ≥ −3. Spalte x₃ (1, −3): y₁ − 3y₂ ≥ 4.","y₁, y₂ ≥ 0."],answer:"min 8y₁ s.d. y₁ + y₂ ≥ 5, 2y₁ ≥ −3, y₁ − 3y₂ ≥ 4, y₁, y₂ ≥ 0"},
  {id:"c",pts:3,q:"Optimale Lösung x* von (LP₁) und OPT von (DP₁).",
-  steps:["Die zweite Bedingung −3x₃ ≤ 0 gilt wegen x₃ ≥ 0 immer.","x₂ hat negativen Zielkoeffizienten ⇒ x₂ = 0. Bleibt max 5x₁ + 4x₃ mit x₁ + x₃ ≤ 8: x₁ bringt pro Einheit mehr ⇒ x₁ = 8.","x* = (8, 0, 0) mit Wert 40.","Kontrolle: y = (5, 0) ist dual zulässig (5 ≥ 5, 10 ≥ −3, 5 ≥ 4) mit Wert 40 ⇒ beide optimal, OPT = 40."],answer:"x* = (8,0,0), OPT = 40"},
+  steps:["x₂ hat negativen Zielkoeffizienten und belastet nur Zeile 1 ⇒ x₂ = 0.","Zeile 2: x₁ ≤ 3x₃. Zeile 1: x₁ + x₃ ≤ 8. x₁ bringt mehr (5 > 4), darf aber höchstens 3x₃ sein.","Beide Bedingungen straff: x₁ = 3x₃ und 4x₃ = 8 ⇒ x₃ = 2, x₁ = 6. Wert 5·6 + 4·2 = 38.","Kontrolle Ecken: (0,0,8) liefert 32, (6,0,2) liefert 38, (0,0,0) liefert 0 ⇒ (6,0,2) ist optimal.","Dualer Nachweis: Beide Zeilen straff ⇒ y₁ + y₂ = 5 und y₁ − 3y₂ = 4 ⇒ y₂ = 1/4, y₁ = 19/4. Zulässig (2y₁ = 9,5 ≥ −3) mit Wert 8·19/4 = 38 ⇒ starke Dualität bestätigt OPT = 38.","Gedruckte Version (ohne x₁ in Zeile 2): dort wäre x* = (8, 0, 0) mit Wert 40."],
+  answer:"x* = (6, 0, 2), OPT = 38"},
  {id:"d",pts:5,q:"x* optimal für die VC-LP-Relaxierung, V₀ = {x*ᵥ < 0,5}, V₁ = {x*ᵥ > 0,5}, S Vertex Cover, S' = (S∖V₀) ∪ V₁. Zeigen: S' ist Vertex Cover und |S'| ≤ |S|.",
   hint:"Für |S'| ≤ |S|: Verschiebe x* auf V₁∖S um −ε und auf V₀ ∩ S um +ε.",
   steps:["Cover: Sei {v,w} ∈ E. Beide in V₀ ist unmöglich (x*ᵥ + x*_w < 1). Liegt ein Endpunkt in V₁, ist er in S'. Sonst liegt keiner in V₁ und höchstens einer in V₀; wäre einer in V₀ (< ½), müsste der andere > ½ sein, also in V₁ – Widerspruch. Also liegt keiner in V₀; S überdeckt die Kante, und der überdeckende Knoten wird nicht entfernt ⇒ in S'.","Größe: |S'| = |S| − |S ∩ V₀| + |V₁ ∖ S|. Zu zeigen: |V₁ ∖ S| ≤ |S ∩ V₀|.","Indirekt: Annahme |V₁ ∖ S| > |S ∩ V₀|. Wähle ε > 0 klein (kleiner als alle Abstände |x*ᵥ − ½| auf V₀ ∪ V₁) und setze yᵥ = x*ᵥ − ε auf V₁∖S, yᵥ = x*ᵥ + ε auf V₀ ∩ S, sonst yᵥ = x*ᵥ.","Laut Hinweis ist y zulässig. Zielwert: Σyᵥ = Σx*ᵥ − ε(|V₁∖S| − |S∩V₀|) < Σx*ᵥ – Widerspruch zur Optimalität von x*.","Also |S'| ≤ |S|."],answer:"S' ist Cover (Fallunterscheidung); |S'| ≤ |S| per ε-Verschiebung."}
@@ -79,7 +81,7 @@ tasks:[
 ]});
 
 window.EXAMS.push({
-id:"e2603",title:"Zweitklausur 27.03.2026",sem:"WiSe 2025/26",total:100,minutes:180,source:"eigene Lösung (keine offizielle Skizze vorhanden)",
+id:"e2603",title:"Zweitklausur 27.03.2026",sem:"WiSe 2025/26",total:100,minutes:180,source:"offizielle Lösungsskizze, ausführlich ergänzt",
 tasks:[
 {id:"1",title:"Netzwerkfluss",topic:"k3",img:"img/k26b_fluss.png",intro:"Kanten: s→a 50, s→b 30, a→c 30, a→d 10, b→e 50, e→d 10, h→e 13, c→f 18, d→g 20, f→i 7, f→j 15, i→l 5, j→c 5, g→l 25, g→h 22, k→g 10, j→m 3, j→k 30, l→m 17, h→k 20, m→t 20, k→t 20.",parts:[
  {id:"a",pts:1,q:"Kapazität von δ(S₁), S₁ = {s,a,b,c,d,e,f,g,h}.",steps:["Nur Kanten von S₁ nach außen zählen: f→i (7), f→j (15), g→l (25), h→k (20).","k→g und j→c laufen in S₁ hinein – zählen nicht."],answer:"c(δ(S₁)) = 67"},

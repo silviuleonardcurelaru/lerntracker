@@ -218,7 +218,7 @@ function cardFront(cur) {
   const st = session;
   const head = `<div class="row" style="justify-content:space-between">${tag(cur.t)}<span class="small mute">${quiz ? (mc ? 'Multiple Choice · ' : 'Eigene Antwort · ') : ''}${st.done + 1} / ${st.done + st.q.length}</span></div>`;
   if (!quiz) return `${head}<div class="q">${cur.q}</div>
-      ${st.shown ? `<div class="a">${cur.a}</div>${rateRow(-1)}` : `<div style="margin-top:auto"><button class="pri" id="show">Antwort zeigen <span class="small">(Leertaste)</span></button></div>`}`;
+      ${st.shown ? `<div class="a">${cur.a}</div>${rateRow(-1)}<div class="row" style="justify-content:flex-end"><button id="again" class="small">Nochmal lösen</button></div>` : `<div style="margin-top:auto"><button class="pri" id="show">Antwort zeigen <span class="small">(Leertaste)</span></button></div>`}`;
   if (mc) {
     if (!st.order) st.order = shuffle(mc.o.map((_, i) => i));
     const picked = st.pick !== undefined && st.pick !== null;
@@ -226,7 +226,7 @@ function cardFront(cur) {
       <div class="mc" role="group" aria-label="Antwortmöglichkeiten">${st.order.map((oi, k) => {
         const cls = !picked ? '' : oi === 0 ? 'ok' : oi === st.pick ? 'bad' : 'dim';
         return `<button data-mc="${oi}" class="${cls}" ${picked ? 'disabled' : ''}><b>${'ABCD'[k]}</b> ${esc(mc.o[oi])}</button>`; }).join('')}</div>
-      ${picked ? `<div class="${st.pick === 0 ? 'ans' : 'pit'}"><b>${st.pick === 0 ? 'Richtig!' : 'Leider falsch.'}</b> Ausführliche Antwort:</div><div class="a">${cur.a}</div>${rateRow(st.pick === 0 ? 2 : 0)}`
+      ${picked ? `<div class="${st.pick === 0 ? 'ans' : 'pit'}"><b>${st.pick === 0 ? 'Richtig!' : 'Leider falsch.'}</b> Ausführliche Antwort:</div><div class="a">${cur.a}</div>${rateRow(st.pick === 0 ? 2 : 0)}<div class="row" style="justify-content:flex-end"><button id="again" class="small">Nochmal lösen</button></div>`
         : `<p class="small mute" style="margin:0">Tasten 1–4 wählen A–D.</p>`}`;
   }
   // eigene Antwort schreiben
@@ -242,7 +242,7 @@ function cardFront(cur) {
       <div id="verdict">${v ? `<div class="${v.urteil === 'richtig' ? 'ans' : v.urteil === 'teilweise' ? 'hint' : 'pit'}"><b>Claude: ${esc(v.urteil)}.</b> <span class="fbt"></span></div>`
         : st.typed && sample ? `<div class="row"><button id="judge">Von Claude bewerten lassen</button><span class="small mute" id="jstat"></span></div>`
         : `<p class="small mute" style="margin:0">Vergleiche selbst und bewerte dich:</p>`}</div>
-      ${rateRow(sug)}`;
+      ${rateRow(sug)}<div class="row" style="justify-content:flex-end"><button id="again" class="small">Nochmal lösen</button></div>`;
 }
 function renderCards(topic) {
   if (!session || session.topic !== (topic || '')) startSession(topic, 'faellig');
@@ -290,6 +290,7 @@ function renderCards(topic) {
     if (!matchMedia('(pointer: coarse)').matches) ta.focus();
   }
   $('#check')?.addEventListener('click', () => checkCard(topic, cur));
+  $('#again')?.addEventListener('click', () => { resetCard(); renderCards(topic); });
   $('#skip')?.addEventListener('click', () => { session.typed = ''; session.shown = true; renderCards(topic); });
   $('#judge')?.addEventListener('click', () => judgeCard(topic, cur));
   view.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => rate(+b.dataset.r, topic)));
@@ -464,7 +465,7 @@ function partEl(key, p, task, exam, kind) {
   head.innerHTML = `<h4><span class="dot"></span>${isEx ? esc(p.title) + ' ' + tag(p.topic) : esc(p.id) + ')'} ${p.pts ? `<span class="small mute">${p.pts} P.</span>` : ''}</h4>
      <div>${esc(p.q)}</div>
      ${p.img ? `<figure><img src="${p.img}" alt="Abbildung"></figure>` : ''}`;
-  solvePanel(solve, key, p, task, exam, {kind, store, redraw: () => el._draw && el._draw()});
+  solvePanel(solve, key, p, task, exam, {kind, store, redraw: () => el._draw && el._draw(), resetSol: () => { shown = 0; hint = false; draw(); }});
   const draw = () => {
     const st = store[key];
     head.querySelector('.dot').className = 'dot ' + (st === undefined ? '' : 's' + st);
@@ -575,6 +576,7 @@ function solvePanel(box, key, p, task, exam, ctx) {
      <button data-o="txt" aria-expanded="${hasTxt}">Selbst lösen</button>
      <button data-o="drw" aria-expanded="${hasDrw}">Zeichenfläche</button>
      <button data-o="submit" class="pri">Lösung abgeben</button>
+     ${ctx.kind === 'ex' ? '<button data-o="redo">Nochmal lösen</button>' : ''}
      <span class="small mute sv"></span></div>
     <div class="stxt" ${hasTxt ? '' : 'hidden'}>
      <label class="small mute" for="${fid}">Deine Lösung (wird automatisch gespeichert)</label>
@@ -600,7 +602,7 @@ function solvePanel(box, key, p, task, exam, ctx) {
   const showGrade = () => {
     const g = S.gf[key];
     gbox.innerHTML = '';
-    if (!g) return;
+    if (!g || g.hid) return;
     const f = g.p / g.m;
     const d = document.createElement('div');
     d.className = 'gres ' + (f >= 0.85 ? 'ok' : f >= 0.35 ? 'mid' : 'bad');
@@ -701,6 +703,16 @@ Alle Texte auf Deutsch, je höchstens 25 Wörter.`;
       if (!drw.hidden && !pad) pad = sketch(drw, key, bg, mark);
       if (!drw.hidden && pad) pad.fit();
     } else if (o === 'submit') submit();
+    else if (o === 'redo') {
+      if ((S.ans[key] || (DRW[key] && DRW[key].s.length)) && !confirm('Deine bisherige Lösung und Skizze werden gelöscht, damit du die Aufgabe frisch lösen kannst. Deine Punkte bleiben stehen, bis du neu abgibst oder dich neu einschätzt.')) return;
+      delete S.ans[key]; ta.value = '';
+      if (DRW[key]) { delete DRW[key]; saveDrw(key); }
+      drw.innerHTML = ''; drw.hidden = true; pad = null;
+      box.querySelector('[data-o=drw]').setAttribute('aria-expanded', 'false');
+      if (S.gf[key]) S.gf[key].hid = 1;
+      save(); mark(); showGrade(); ctx.resetSol && ctx.resetSol();
+      txt.hidden = false; box.querySelector('[data-o=txt]').setAttribute('aria-expanded', 'true'); ta.focus();
+    }
   }));
 }
 

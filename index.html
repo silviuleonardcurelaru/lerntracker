@@ -123,6 +123,16 @@ background:linear-gradient(#dde2ea 1px,transparent 1px) 0 0/24px 24px,linear-gra
 .gres ul{margin:4px 0 0;padding-left:1.3em}.gres ul li{margin:3px 0}
 .gres ul.good li::marker{content:"✓  ";color:var(--ok)}.gres ul.miss li::marker{content:"✗  ";color:var(--red)}
 .pitline{border-left:4px solid var(--red);padding:6px 12px;margin:0}
+.symbox{border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
+.symbox:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.symbox textarea{border:0;border-radius:0;display:block;outline:none}
+.symkb{border-top:2px solid var(--line);padding:6px 8px 8px;background:var(--card)}
+.symtabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.symtabs button{flex:none;min-height:32px;padding:3px 10px;font-size:13px;border-radius:999px;background:transparent}
+.symtabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.symrow{display:flex;flex-wrap:wrap;gap:4px}
+.symrow button{min-width:40px;min-height:38px;padding:2px 8px;font-size:18px;font-family:"Cambria Math","STIX Two Math",Literata,Georgia,serif;line-height:1}
+.flash .symbox{background:var(--bg)}
 .seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
 .seg a{text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 16px;min-height:44px;display:inline-flex;align-items:center;gap:8px}
 .seg a small{color:var(--mute);font-size:13px}

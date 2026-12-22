@@ -283,6 +283,7 @@ function renderCards(topic) {
   $('#show')?.addEventListener('click', () => { session.shown = true; renderCards(topic); });
   view.querySelectorAll('[data-mc]').forEach(b => b.addEventListener('click', () => { session.pick = +b.dataset.mc; renderCards(topic); }));
   const ta = $('#cardans');
+  if (ta) symKeys(ta);
   if (ta) {
     ta.addEventListener('input', () => { session.typed = ta.value; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); checkCard(topic, cur); } });
@@ -510,6 +511,59 @@ function partEl(key, p, task, exam, kind) {
 }
 
 // ================= Selbst lösen: Text und Zeichnung =================
+// ================= Zeichenleiste für Antwortfelder =================
+// [Zeichen, LaTeX-Kürzel (auch tippbar, z.B. \in + Leertaste), Beschreibung]
+const SYMS = [
+  ['Mengen', [['∈', 'in', 'Element von'], ['∉', 'notin', 'nicht Element'], ['⊆', 'subseteq', 'Teilmenge'], ['⊊', 'subsetneq', 'echte Teilmenge'], ['∪', 'cup', 'Vereinigung'], ['∩', 'cap', 'Schnitt'], ['∖', 'setminus', 'ohne'], ['∅', 'emptyset', 'leere Menge'], ['×', 'times', 'Kreuzprodukt'], ['|', 'mid', 'Betrag / Mächtigkeit'], ['{ }', 'set', 'Mengenklammern'], ['ℕ', 'N', 'natürliche Zahlen'], ['ℤ', 'Z', 'ganze Zahlen'], ['ℝ', 'R', 'reelle Zahlen'], ['Σ*', 'sigmastar', 'alle Wörter']]],
+  ['Logik', [['⇒', 'Rightarrow', 'folgt'], ['⇐', 'Leftarrow', 'folgt aus'], ['⇔', 'iff', 'genau dann wenn'], ['∀', 'forall', 'für alle'], ['∃', 'exists', 'es gibt'], ['¬', 'neg', 'nicht'], ['∧', 'land', 'und'], ['∨', 'lor', 'oder'], ['→', 'to', 'Pfeil / Abbildung'], ['↦', 'mapsto', 'wird abgebildet auf'], ['←', 'leftarrow', 'Pfeil links'], ['∘', 'circ', 'Verkettung g∘f']]],
+  ['Vergleich', [['≤', 'le', 'kleiner gleich'], ['≥', 'ge', 'größer gleich'], ['≠', 'neq', 'ungleich'], ['≈', 'approx', 'ungefähr'], ['≤ₚ', 'lep', 'polynomielle Reduktion'], ['<', 'lt', 'kleiner'], ['>', 'gt', 'größer'], ['±', 'pm', 'plus minus'], ['·', 'cdot', 'mal'], ['∞', 'infty', 'unendlich']]],
+  ['Griechisch', [['ε', 'epsilon', 'epsilon (leeres Wort)'], ['δ', 'delta', 'delta (Übergang, Mindestgrad)'], ['Δ', 'Delta', 'Delta'], ['Σ', 'Sigma', 'Sigma (Alphabet)'], ['Γ', 'Gamma', 'Gamma (Bandalphabet)'], ['α', 'alpha', 'alpha'], ['β', 'beta', 'beta'], ['λ', 'lambda', 'lambda'], ['μ', 'mu', 'mu'], ['ν', 'nu', 'nu (Matchingzahl)'], ['τ', 'tau', 'tau (Überdeckungszahl)'], ['ω', 'omega', 'omega (Cliquenzahl)'], ['χ', 'chi', 'chi (chromatische Zahl)'], ['π', 'pi', 'pi'], ['φ', 'phi', 'phi'], ['Π', 'Pi', 'Pi (Problem)']]],
+  ['Analysis', [['Θ', 'Theta', 'Theta'], ['Ω', 'Omega', 'Omega'], ['O', 'O', 'groß O'], ['∑', 'sum', 'Summe'], ['∏', 'prod', 'Produkt'], ['√', 'sqrt', 'Wurzel'], ['⌊', 'lfloor', 'abrunden links'], ['⌋', 'rfloor', 'abrunden rechts'], ['⌈', 'lceil', 'aufrunden links'], ['⌉', 'rceil', 'aufrunden rechts'], ['log', 'log', 'Logarithmus'], ['⟨', 'langle', 'Kodierung ⟨M⟩ links'], ['⟩', 'rangle', 'Kodierung rechts'], ['ᵀ', 'T', 'transponiert'], ['∗', 'ast', 'Stern (opt. Lösung x*)']]],
+  ['Indizes', [['₀', '_0', 'tief 0'], ['₁', '_1', 'tief 1'], ['₂', '_2', 'tief 2'], ['₃', '_3', 'tief 3'], ['ᵢ', '_i', 'tief i'], ['ⱼ', '_j', 'tief j'], ['ₖ', '_k', 'tief k'], ['ₙ', '_n', 'tief n'], ['ₚ', '_p', 'tief p'], ['ε', '_eps', 'für H_ε'], ['²', '^2', 'hoch 2'], ['³', '^3', 'hoch 3'], ['ⁿ', '^n', 'hoch n'], ['ᵏ', '^k', 'hoch k'], ['⁻¹', '^-1', 'Urbild f⁻¹'], ['x̄', 'bar', 'Strich über dem vorigen Zeichen (Komplement L̄)']]]
+];
+const SYMIN = {'{ }': '{}', 'x̄': '\u0304'};
+const TEX = {};
+SYMS.forEach(([, ks]) => ks.forEach(([c, t]) => { if (/^[A-Za-z]+$/.test(t) && !TEX[t]) TEX[t] = SYMIN[c] || c; }));
+Object.assign(TEX, {epsilon: 'ε', varepsilon: 'ε', leq: '≤', geq: '≥', ne: '≠', subset: '⊂', rightarrow: '→', implies: '⇒', Leftrightarrow: '⇔', le_p: '≤ₚ', bar: '\u0304'});
+function insertAt(ta, str, back = 0) {
+  const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
+  ta.setRangeText(str, a, b, 'end');
+  if (back) ta.selectionStart = ta.selectionEnd = ta.selectionEnd - back;
+  ta.dispatchEvent(new Event('input', {bubbles: true}));
+}
+let symTab = 0;
+function symKeys(ta) {
+  if (!ta || ta.closest('.symbox')) return;
+  const box = document.createElement('div'); box.className = 'symbox';
+  ta.parentNode.insertBefore(box, ta); box.appendChild(ta);
+  const kb = document.createElement('div'); kb.className = 'symkb';
+  box.appendChild(kb);
+  const draw = () => {
+    kb.innerHTML = `<div class="symtabs" role="tablist" aria-label="Zeichengruppen">${SYMS.map(([n], i) => `<button type="button" role="tab" aria-selected="${i === symTab}" data-g="${i}">${n}</button>`).join('')}</div>
+     <div class="symrow">${SYMS[symTab][1].map(([c, t, d]) => `<button type="button" data-c="${esc(c)}" title="${esc(d)}${/^[A-Za-z]+$/.test(t) ? ' – oder \\' + esc(t) + ' tippen' : ''}" aria-label="${esc(d)}">${esc(c)}</button>`).join('')}</div>`;
+  };
+  draw();
+  // Klicks auf die Tasten nehmen dem Textfeld nicht den Fokus (Cursor bleibt stehen)
+  kb.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  kb.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.g !== undefined) { symTab = +b.dataset.g; draw(); return; }
+    const c = b.dataset.c;
+    if (c === '{ }') insertAt(ta, '{}', 1); else insertAt(ta, SYMIN[c] || c);
+    ta.focus();
+  });
+  // LaTeX-Kürzel: \in, \le, \epsilon … werden nach Leertaste ersetzt
+  ta.addEventListener('input', e => {
+    if (e.inputType !== 'insertText' || e.data !== ' ') return;
+    const pos = ta.selectionStart, before = ta.value.slice(0, pos - 1);
+    const m = before.match(/\\([A-Za-z_]+)$/);
+    if (!m || !TEX[m[1]]) return;
+    const start = pos - 1 - m[0].length;
+    ta.setRangeText(TEX[m[1]] + (TEX[m[1]] === '\u0304' ? '' : ' '), start, pos, 'end');
+    ta.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+}
+
 const fmtP = x => String(Math.round(x * 2) / 2).replace('.', ',');
 function solvePanel(box, key, p, task, exam, ctx) {
   box.className = 'solve';
@@ -528,6 +582,7 @@ function solvePanel(box, key, p, task, exam, ctx) {
     <div class="sdrw" ${hasDrw ? '' : 'hidden'}></div>
     <div class="grade" aria-live="polite"></div>`;
   const ta = box.querySelector('textarea'), sv = box.querySelector('.sv'), gbox = box.querySelector('.grade');
+  symKeys(ta);
   const txt = box.querySelector('.stxt'), drw = box.querySelector('.sdrw'), sub = box.querySelector('[data-o=submit]');
   ta.value = S.ans[key] || '';
   const mark = () => {
@@ -839,6 +894,7 @@ function openTutor(box, p, task, exam) {
    <div class="row" style="margin-top:8px"><button class="pri" data-k="check">Versuch prüfen lassen</button><button data-k="explain">Anders erklären</button></div>
    <div class="out small"></div></div>`;
   const ta = box.querySelector('textarea'), out = box.querySelector('.out');
+  symKeys(ta);
   box.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', async () => {
     out.textContent = 'Claude denkt nach …';
     box.querySelectorAll('button').forEach(x => x.disabled = true);

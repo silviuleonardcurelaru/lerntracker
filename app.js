@@ -94,7 +94,7 @@ function stats(topic) {
   const cs = CARDS.filter(c => !topic || c.t === topic);
   const ps = PARTS.filter(p => !topic || p.topic === topic);
   const xs = EXITEMS.filter(p => !topic || p.topic === topic);
-  const qs = QUIZ.map((q, i) => [q, i]).filter(([q]) => !topic || q.t === topic);
+  const qs = QPOOL.filter(x => !topic || x.t === topic).map(x => [x, x.id]);
   const cardScore = cs.length ? cs.reduce((a, c) => a + cardVal(c), 0) / cs.length : 0;
   const ptsTot = ps.reduce((a, p) => a + p.pts, 0);
   const ptsGot = ps.reduce((a, p) => a + p.pts * pVal(p.key, S.parts[p.key]), 0);
@@ -964,17 +964,38 @@ function updateExPts() {
 
 // ================= Schnelltest =================
 let quiz = null;
+// Fragenpool: Wahr/Falsch-Aussagen + aus den Multiple-Choice-Karten erzeugte Aussagen
+// („Ist das die richtige Antwort auf …?“ – mit zufällig richtiger oder falscher Antwortoption)
+const QPOOL = [...QUIZ.map((q, i) => ({id: String(i), t: q.t})),
+  ...CARDS.filter(c => MC[c.id]).map(c => ({id: 'm:' + c.id, t: c.t}))];
+const QROUND = 10;
+function poolFor(topic) { return QPOOL.filter(x => !topic || x.t === topic).map(x => x.id); }
+// Ziehen ohne Zurücklegen: Eine Frage kommt erst wieder, wenn alle anderen des Pools dran waren
 function newQuiz(topic) {
-  const idx = QUIZ.map((q, i) => i).filter(i => !topic || QUIZ[i].t === topic);
-  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-  quiz = {topic: topic || '', q: idx.slice(0, 10), pos: 0, right: 0, answered: null};
+  const k = topic || 'all', pool = poolFor(topic);
+  S.qbag = S.qbag || {};
+  let bag = (S.qbag[k] || []).filter(id => pool.includes(id));
+  const pick = [], last = (quiz && quiz.topic === (topic || '')) ? quiz.q.map(x => x.id) : [];
+  while (pick.length < Math.min(QROUND, pool.length)) {
+    // neuer Durchgang: gerade gestellte Fragen ans Ende, damit nichts direkt wiederkommt
+    if (!bag.length) { const rest = pool.filter(id => !pick.includes(id)); bag = [...shuffle(rest.filter(id => !last.includes(id))), ...shuffle(rest.filter(id => last.includes(id)))]; }
+    pick.push(bag.shift());
+  }
+  S.qbag[k] = bag; save();
+  quiz = {topic: topic || '', q: pick.map(makeQ), pos: 0, right: 0, answered: null};
+}
+// konkrete Frage erzeugen (bei Karten-Fragen jedes Mal neu ausgelost: richtige oder falsche Option)
+function makeQ(id) {
+  if (!id.startsWith('m:')) { const q = QUIZ[+id]; return {id, t: q.t, s: q.s, v: q.v, e: q.e}; }
+  const cid = id.slice(2), c = CARDS.find(x => x.id === cid), m = MC[cid];
+  const ok = Math.random() < 0.5, o = ok ? 0 : 1 + Math.floor(Math.random() * (m.o.length - 1));
+  return {id, t: c.t, ask: strip(m.q || c.q), s: m.o[o], v: ok, e: ok ? 'Das ist die richtige Antwort.' : 'Richtig wäre: ' + m.o[0]};
 }
 function renderQuiz(topic) {
   if (!quiz || quiz.topic !== (topic || '')) newQuiz(topic);
-  const i = quiz.q[quiz.pos];
-  const q = QUIZ[i];
-  const total = QUIZ.filter((x, k) => (!topic || x.t === topic)).length;
-  const known = QUIZ.filter((x, k) => (!topic || x.t === topic) && S.quiz[k] === 1).length;
+  const q = quiz.q[quiz.pos], i = q && q.id;
+  const ids = poolFor(topic), total = ids.length;
+  const known = ids.filter(k => S.quiz[k] === 1).length;
   view.innerHTML = `<h1>Schnelltest: wahr oder falsch?</h1>
   <div class="chips" style="margin:10px 0 16px">
    <a href="#test"><button class="chip" aria-pressed="${!topic}">Gemischt</button></a>
@@ -983,11 +1004,11 @@ function renderQuiz(topic) {
   <div class="hero"><div>
   ${q ? `<div class="flash">
     <div class="row" style="justify-content:space-between">${tag(q.t)}<span class="small mute">Frage ${quiz.pos + 1} / ${quiz.q.length}</span></div>
-    <div class="qz">${esc(q.s)}</div>
+    ${q.ask ? `<div class="small mute" style="margin-top:6px">Stimmt diese Antwort?</div><div class="q" style="font-size:17px">${esc(q.ask)}</div><div class="qz">→ ${esc(q.s)}</div>` : `<div class="qz">${esc(q.s)}</div>`}
     ${quiz.answered === null ? `<div class="row" style="margin-top:auto"><button class="pri" data-v="1">Wahr</button><button class="red" data-v="0">Falsch</button></div>`
-     : `<div class="${quiz.answered ? 'ans' : 'pit'}"><b>${quiz.answered ? 'Richtig!' : 'Leider falsch.'}</b> Die Aussage ist <b>${q.v ? 'wahr' : 'falsch'}</b>. ${esc(q.e)}</div>
+     : `<div class="${quiz.answered ? 'ans' : 'pit'}"><b>${quiz.answered ? 'Richtig!' : 'Leider falsch.'}</b> ${q.ask ? `Die Antwort ist <b>${q.v ? 'richtig' : 'falsch'}</b>.` : `Die Aussage ist <b>${q.v ? 'wahr' : 'falsch'}</b>.`} ${esc(q.e)}</div>
         <div><button class="pri" id="nx">${quiz.pos + 1 < quiz.q.length ? 'Weiter' : 'Auswertung'}</button></div>`}
-   </div>` : `<div class="flash"><div class="q">${quiz.right} von ${quiz.q.length} richtig</div><p>${quiz.right >= 8 ? 'Stark!' : 'Schau dir die Erklärungen in den Kapiteln an und versuch es nochmal.'}</p><div><button class="pri" id="again">Neue Runde</button></div></div>`}
+   </div>` : `<div class="flash"><div class="q">${quiz.right} von ${quiz.q.length} richtig</div><p>${quiz.right >= 8 ? 'Stark!' : 'Schau dir die Erklärungen in den Kapiteln an und versuch es nochmal.'}</p><div><button class="pri" id="again">Neue Runde</button></div><p class="small mute">Jede Runde zieht neue Fragen: Eine Frage kommt erst wieder, wenn alle ${total} Fragen dieses Bereichs dran waren.</p></div>`}
   </div>
   <div class="box"><h3>Dein Schnelltest-Stand</h3><p><b>${known}</b> von ${total} Aussagen zuletzt richtig beantwortet.</p>
    <div class="bar"><i style="width:${known / Math.max(1, total) * 100}%;background:var(--blue)"></i></div></div></div>`;

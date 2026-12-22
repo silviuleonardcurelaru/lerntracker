@@ -387,9 +387,28 @@ function renderTopic(id) {
     <div class="box"><h3>Typische Fehler</h3><ul>${t.pitfalls.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>
    </div>
   </div>
+  ${defsHtml(id)}
   <h2 style="margin-top:30px">Kochrezepte</h2>
   <div class="grid g2">${t.recipes.map(r => `<div class="box recipe"><h3>${esc(r.title)}</h3><ol>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('')}</div>`;
 }
+
+// Definitionen des Kapitels (Vorlesungsskript + Ergänzungen aus Wegener)
+function defsHtml(id) {
+  const ds = (window.DEFS || {})[id]; if (!ds || !ds.length) return '';
+  const nw = ds.filter(d => d.w).length;
+  return `<h2 style="margin-top:30px">Definitionen <span class="small mute">${ds.length}${nw ? ` · ${nw} mit Ergänzung aus Wegener` : ''}</span></h2>
+  <p class="small mute" style="margin-top:-4px">Nach dem Vorlesungsskript. <span class="wtag">Wegener</span> markiert Zusatzwissen aus I. Wegener, <i>Theoretische Informatik</i> – nur zu Inhalten, die auch im Skript vorkommen.
+   <button class="small" data-defs="open" style="margin-left:6px">Alle aufklappen</button></p>
+  <div class="defs">${ds.map(d => `<details class="def"><summary><b>${esc(d.n)}</b>${d.w ? ' <span class="wtag">Wegener</span>' : ''}<span class="small mute"> · ${esc(d.s)}</span></summary>
+    <div class="dd">${d.d}</div>
+    ${d.w ? `<div class="wbox"><div class="small"><b>Mehr dazu bei Wegener</b> <span class="mute">(${esc(d.ws)})</span></div>${d.w}</div>` : ''}</details>`).join('')}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-defs]'); if (!b) return;
+  const open = b.dataset.defs === 'open';
+  document.querySelectorAll('details.def').forEach(d => { d.open = open; });
+  b.dataset.defs = open ? 'close' : 'open'; b.textContent = open ? 'Alle zuklappen' : 'Alle aufklappen';
+});
 
 // ================= Altklausuren =================
 function renderExams(topic) {

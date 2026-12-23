@@ -149,6 +149,28 @@ details.def .dd{line-height:1.55}
 .rate{grid-template-columns:repeat(2,minmax(0,1fr))}.chap{grid-template-columns:minmax(0,1fr) auto}.chap .bar{grid-column:1/-1;order:3}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .olderhead{margin:26px 0 4px}
+.sheetbox{margin:6px 0 14px}.sheetbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0}.sheetbar a{color:var(--blue)}
+.sheetpages{display:grid;gap:12px;margin:8px 0 18px}.sheetpages img{width:100%;max-width:860px;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+.cheatpages{display:grid;gap:22px;justify-items:center}
+.a4holder{overflow:hidden;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.a4{width:210mm;height:297mm;box-sizing:border-box;padding:6mm 6.5mm 5mm;background:#fff;color:#111;color-scheme:light;transform-origin:0 0;font:7.7pt/1.24 "Helvetica Neue",Arial,"Liberation Sans",sans-serif;display:flex;flex-direction:column}
+.a4head{display:flex;justify-content:space-between;border-bottom:1.2pt solid #111;padding-bottom:1.2mm;margin-bottom:1.6mm;font-size:8pt}
+.a4cols{flex:1;min-height:0;columns:3;column-gap:4mm;column-rule:.4pt solid #bbb;column-fill:auto;overflow:hidden}
+.a4 h3{font-size:9.5pt;margin:0 0 1.2mm;padding:.6mm 1.6mm;color:#fff;border-radius:1mm;break-after:avoid}
+.a4 h3:not(:first-child){margin-top:2mm}
+.a4 .c1{background:#c1121f}.a4 .c2{background:#7a2e8e}.a4 .c3{background:#0b4f8a}.a4 .c4{background:#2a7a3b}.a4 .c5{background:#b35c00}.a4 .c6{background:#3a4556}
+.a4 p{margin:0 0 1.1mm}.a4 .sm{font-size:.95em}.a4 .notes{height:118mm;margin-top:2mm;border:.6pt solid #999;border-radius:1mm;padding:1mm 1.5mm;break-inside:avoid;background:repeating-linear-gradient(to bottom,#fff 0,#fff 20px,#c9ced6 20px,#c9ced6 21px)}.a4 sub{font-size:.72em;line-height:0}.a4 b{font-weight:700}
+.a4 .box{border:.6pt solid #111;padding:.8mm 1.2mm;break-inside:avoid}
+.a4 .rec{background:#eef1f5;border-left:1.6pt solid #0b4f8a;padding:.8mm 1.2mm;margin:0 0 1.1mm;break-inside:avoid}
+.a4 table.t{width:100%;border-collapse:collapse;margin:0 0 1.2mm;font-size:.95em;break-inside:avoid}
+.a4 .t th,.a4 .t td{border:.4pt solid #999;padding:.3mm .8mm;text-align:left;vertical-align:top}.a4 .t th{background:#e4e7ec}
+@media print{@page{size:A4;margin:0}
+ body.cheatmode{background:#fff}
+ body.cheatmode header,body.cheatmode #timer,body.cheatmode .noprint,body.cheatmode h1{display:none!important}
+ body.cheatmode main,body.cheatmode .wrap{padding:0!important;margin:0!important;max-width:none!important}
+ body.cheatmode .cheatpages{display:block}
+ body.cheatmode .a4holder{width:auto!important;height:auto!important;box-shadow:none;overflow:visible;break-after:page}
+ body.cheatmode .a4{transform:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .examcard .proftag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--line);margin-top:6px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -167,6 +189,7 @@ details.def .dd{line-height:1.55}
    <a href="#klausuren">Altklausuren</a>
    <a href="#uebungen">Übungsblätter</a>
    <a href="#test">Schnelltest</a>
+   <a href="#spickzettel">Spickzettel</a>
   </nav>
  </div>
 </header>
@@ -184,6 +207,8 @@ details.def .dd{line-height:1.55}
 <script src="data_points.js"></script>
 <script src="data_quiz_more.js"></script>
 <script src="data_defs.js"></script>
+<script src="data_sheets.js"></script>
+<script src="data_cheat.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

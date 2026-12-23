@@ -132,7 +132,9 @@ function route() {
   else if (base === 'klausur') renderExam(h.slice(8));
   else if (base === 'uebungen') renderEx(h.split('-')[1]);
   else if (base === 'test') renderQuiz(h.split('-')[1]);
+  else if (base === 'spickzettel') renderCheat();
   else renderHome();
+  document.body.classList.toggle('cheatmode', base === 'spickzettel');
 }
 addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
 
@@ -965,11 +967,32 @@ function renderEx(setId) {
   set.sheets.forEach(s => {
     const sec = document.createElement('section'); sec.id = 'b' + s.sheet; sec.style.marginTop = '26px';
     sec.innerHTML = `<h2>Blatt ${s.sheet} <span class="small mute">${esc(set.name)} · <span class="shp" data-sheet="${esc(s.sheet)}"></span></span></h2>`;
+    const files = ((window.SHEETFILES || {})[set.id] || {})[s.sheet];
+    if (files) sec.appendChild(sheetViewer(files, s.sheet, set.name));
     s.items.forEach(it => sec.appendChild(partEl(it.id, it, {id: it.title, title: it.title}, null, 'ex')));
     box.appendChild(sec);
   });
   view.querySelectorAll('[data-j]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); document.getElementById(a.dataset.j)?.scrollIntoView({behavior: 'smooth'}); }));
   updateExPts();
+}
+// Original-Übungsblatt: Seitenbilder ein-/ausklappen (erst beim Öffnen geladen) + PDF-Link
+function sheetViewer(files, nr, semName) {
+  const box = document.createElement('div'); box.className = 'sheetbox';
+  files.forEach((f, i) => {
+    const lab = 'Übungsblatt ' + nr + (f.label ? ' (' + f.label + ')' : '');
+    const bar = document.createElement('div'); bar.className = 'sheetbar';
+    bar.innerHTML = `<button aria-expanded="false">${esc(lab)} anzeigen</button> <a href="${esc(f.pdf)}" target="_blank" rel="noopener">PDF öffnen</a> <span class="small mute">${f.pages.length} ${f.pages.length === 1 ? 'Seite' : 'Seiten'}</span>`;
+    const pages = document.createElement('div'); pages.className = 'sheetpages'; pages.hidden = true;
+    const btn = bar.querySelector('button');
+    btn.onclick = () => {
+      const open = pages.hidden;
+      if (open && !pages.childElementCount) pages.innerHTML = f.pages.map((src, k) => `<img src="${esc(src)}" alt="${esc(lab)}, ${esc(semName)}, Seite ${k + 1} von ${f.pages.length}" loading="lazy">`).join('');
+      pages.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = lab + (open ? ' ausblenden' : ' anzeigen');
+    };
+    box.append(bar, pages);
+  });
+  return box;
 }
 // erreichte Punkte je Blatt und Semester (Bewertung von Claude, eigene Punkte oder Selbsteinschätzung)
 function updateExPts() {
@@ -984,6 +1007,24 @@ function updateExPts() {
   });
   tot.textContent = `${fmtP(Math.round(all[0] * 2) / 2)} von ${fmtP(all[1])} Punkten`;
 }
+
+// ================= Spickzettel =================
+// 2 Seiten DIN A4 (data_cheat.js). Am Bildschirm auf die Breite skaliert, beim Drucken 1:1.
+function renderCheat() {
+  view.innerHTML = `<h1>Spickzettel</h1>
+  <p class="mute noprint">Alles Wesentliche aus den 6 Kapiteln auf einem beidseitigen DIN-A4-Blatt: Definitionen, Sätze, Beweisschemata und typische Fallen. Beim Drucken „A4“, „Beidseitig“ und Skalierung 100 % wählen.</p>
+  <div class="chips noprint" style="margin:10px 0 18px"><button class="pri" id="cprint">Drucken</button> <a href="spickzettel.pdf" download="ALGO2-Spickzettel.pdf" target="_blank" rel="noopener"><button tabindex="-1">PDF herunterladen</button></a></div>
+  <div class="cheatpages">${(window.CHEAT || []).map((pg, i) => `<div class="a4holder"><article class="a4" aria-label="Spickzettel Seite ${i + 1} von 2"><div class="a4head"><b>ALGO2 · Spickzettel</b><span>Seite ${i + 1}/2 · ${i ? 'Flüsse · LP · Approximation &amp; Matching' : 'Komplexität · Entscheidbarkeit · Sortieren'}</span></div><div class="a4cols">${pg}</div></article></div>`).join('')}</div>`;
+  $('#cprint').onclick = () => window.print();
+  fitCheat();
+}
+function fitCheat() {
+  document.querySelectorAll('.a4holder').forEach(h => {
+    const a = h.firstElementChild, w = a.offsetWidth, k = Math.min(1, h.parentElement.clientWidth / w);
+    a.style.transform = k < 1 ? `scale(${k})` : ''; h.style.width = w * k + 'px'; h.style.height = a.offsetHeight * k + 'px';
+  });
+}
+addEventListener('resize', () => { if (document.body.classList.contains('cheatmode')) fitCheat(); });
 
 // ================= Schnelltest =================
 let quiz = null;

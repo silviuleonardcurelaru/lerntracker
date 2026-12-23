@@ -1,4 +1,4 @@
-// Spickzettel: 2 Seiten DIN A4 quer, je 4 Spalten. Seite 1: Kap. 1, 2, 6 · Seite 2: Kap. 3, 4, 5
+// Spickzettel: 2 Seiten DIN A4 quer, je 4 Spalten. Seite 1: Kap. 1–3 · Seite 2: Kap. 4–6 + Klausur-Überblick
 window.CHEAT = [
 `<h3 class="c1">1 · Komplexität</h3>
 <p><b>Entscheidungsproblem</b> = Sprache L ⊆ Σ*. Laufzeit = #Schritte der (D)TM, gemessen in der <b>Eingabelänge</b> (Zahl n hat Länge Θ(log n) ⇒ √n-Primtest ist exponentiell!).</p>
@@ -42,34 +42,7 @@ window.CHEAT = [
 <p><b>Nicht total ⇒ nicht berechenbar?</b> Falsch (u ist berechenbar). <b>r.a. ⇒ entscheidbar?</b> Falsch (H). <b>L ∈ NP ⇒ entscheidbar</b>: alle Zertifikate ≤ p(n) durchprobieren.</p>
 <p class="sm"><b>Rice-Beispiele</b> (unentscheidbar): „hält auf ε“, „hält auf ≤ 5 Wörtern“, „berechnet konstante Funktion“, „f_M total“, „hält nur auf Wörtern ungerader Länge“. <b>Kein Rice</b>: „M hat ≤ 5 Zustände“ (entscheidbar: ⟨M⟩ lesen), „M macht auf ε ≤ 100 Schritte“ (simulieren). <b>Abschluss</b>: semi-entscheidbar unter ∪, ∩, nicht unter Komplement.</p>
 
-<h3 class="c6">6 · Sortieren</h3>
-<table class="t"><tr><th>Verfahren</th><th>Best</th><th>Worst</th><th>Mittel</th></tr>
-<tr><td>Bubble</td><td>Θ(n)</td><td>Θ(n²)</td><td>Θ(n²)</td></tr>
-<tr><td>Selection</td><td>Θ(n²)</td><td>Θ(n²)</td><td>Θ(n²)</td></tr>
-<tr><td>Insertion</td><td>Θ(n)</td><td>Θ(n²)</td><td>Θ(n²)</td></tr>
-<tr><td>Merge</td><td colspan="3">Θ(n log n) immer, n−1 merge-Aufrufe</td></tr>
-<tr><td>Heapsort</td><td colspan="3">Θ(n log n), in-place</td></tr>
-<tr><td>Quick (fester Pivot)</td><td>Θ(n log n)</td><td>Θ(n²)</td><td>Θ(n log n)</td></tr>
-<tr><td>Random Quick</td><td colspan="3">erwartet ≈ 2n ln n = Θ(n log n)</td></tr></table>
-<p><b>Worst Cases</b>: Quick (1. Element Pivot): sortiert 1,…,n oder absteigend · Insertion: absteigend n,…,1 (n(n−1)/2 Vergl.) · Bubble Best: sortiert (n−1 Vergl., Abbruch „active = 0“).</p>
-<p><b>Insertion</b> ≈ #Inversionen + n. <b>Bubble</b>: #Phasen = max. Weg eines Elements nach links + 1. <b>Merge</b>: T(n) = 2T(n/2) + n−1.</p>
-<p><b>Untere Schranke</b> Vergleichssortierer: Entscheidungsbaum mit ≥ n! Blättern ⇒ Höhe ≥ log₂ n! = Ω(n log n).</p>
-<p><b>Heap</b>: Heapify O(log n), Build-Heap O(n), Heapsort n× Max entfernen. <b>Stabil</b>: Insertion, Bubble, Merge; <b>nicht stabil</b>: Selection, Quick, Heap. <b>In-place</b>: alle außer Merge.</p>
-<p><b>Quick</b>: größeres Teilproblem auf den Stack ⇒ Stack ≤ log₂ n. <b>Erwartungswert</b>: Indikatoren X<sub>ij</sub> (i, j verglichen), P = 2/(j−i+1), Linearität ⇒ Σ ≈ 2n·H<sub>n</sub>.</p>
-<p class="sm"><b>Merge-Beweis</b>: Rekursionsbaum log₂ n Ebenen, je Ebene ≤ n Vergleiche. <b>Quick Partition</b>: Pivot p, links &lt; p, rechts ≥ p, n−1 Vergleiche je Aufruf. <b>Bubble-Beweis Θ(n)</b>: ≥ n−1 Vergleiche in Phase 1 (Ω), sortiert ⇒ keine Vertauschung ⇒ Abbruch (O).</p>
-<h3 class="c6">Klausur-Überblick</h3>
-<table class="t"><tr><th>Thema</th><th>typisch (≈ Punkte)</th></tr>
-<tr><td>Komplexität</td><td>L ∈ NP (2–3), Reduktion (5–8), coNP/Graphzahlen</td></tr>
-<tr><td>Entscheidbarkeit</td><td>Rice (6), Tabelle J/N/– (8), Reduktion von H<sub>ε</sub></td></tr>
-<tr><td>Flüsse</td><td>Max-Fluss + Min-Schnitt (12–14), König/Menger-Beweis</td></tr>
-<tr><td>LP</td><td>Polyeder ∩/∪ (6), Dual (4–6), x*/OPT (3), Konvexkomb. (5)</td></tr>
-<tr><td>Approx./Matching</td><td>ν, ν₂, τ (5), Gegenbeispiel (3), FPTAS (8), Hall/König</td></tr>
-<tr><td>Sortieren</td><td>Θ-Tabelle (3–6), Worst-Case-Listen (4), Beweis (3)</td></tr>
-<tr><td>Basiswissen</td><td>Definitionen NP, ≤ₚ, H<sub>ε</sub>, schwache Dualität, Edmonds-Karp, TSP</td></tr></table>
-<div class="rec"><b>Immer</b>: Äquivalenz in beide Richtungen · Laufzeit begründen · Zertifikat + Ablehnung nennen · Schnitt nur S→T · Dual: Koeffizient 0 · Gegenbeispiel konkret nachrechnen · Θ vs. O lesen.</div>
-<p class="sm"><b>Formulierungen</b>: „Angenommen …, dann … Widerspruch.“ · „Sei x beliebig …“ (nicht nur Beispiel) · „Also gilt …, was zu zeigen war.“ · Bei „Beweisen oder widerlegen“: erst Urteil, dann Beweis bzw. konkretes Gegenbeispiel mit nachgerechneten Werten.</p>`,
-
-`<h3 class="c3">3 · Flüsse</h3>
+<h3 class="c3">3 · Flüsse</h3>
 <p><b>Netzwerk</b> (G, s, t, c), c: E → ℝ≥0. <b>Fluss</b> f: 0 ≤ f(e) ≤ c(e) (Kapazität), Zufluss = Abfluss ∀v ≠ s,t (Erhaltung). |f| = Abfluss(s) − Zufluss(s).</p>
 <p><b>Schnitt</b> δ(S), s ∈ S, t ∈ T = V∖S: c(S) = Σ c(u,v) mit u ∈ S, v ∈ T (<b>nur S→T!</b>). |f| = f(S→T) − f(T→S) ≤ c(S).</p>
 <p><b>Residualgraph</b> G<sub>f</sub>: (u,v) mit Rest c − f &gt; 0 und Rückkante (v,u) mit f &gt; 0. <b>Augmentierender Pfad</b> = s-t-Pfad in G<sub>f</sub>, Engpass = min. Rest.</p>
@@ -83,9 +56,9 @@ window.CHEAT = [
 <div class="rec"><b>Max-Fluss rechnen</b> ① Schranken: Σc aus s, Σc in t, Engpassknoten ② kurze Pfade augmentieren, Tabelle ③ kein Pfad mehr: S ablesen ④ <b>Probe c(S) = |f|</b> ⑤ Erhaltung in jedem Knoten prüfen.</div>
 <div class="rec"><b>König per Fluss</b> (c(a,b) = |A|+|B|+1) ① ganzz. f ⇒ M = {ab : f(a,b) = 1} Matching ⇒ f<sub>max</sub> ≤ ν ② Min-Schnitt S: keine a→b-Kante S→T (sonst zu teuer) ⇒ K = (A∩T) ∪ (B∩S) Vertex Cover, |K| = c<sub>min</sub> ⇒ τ ≤ c<sub>min</sub> ③ ν ≤ τ ≤ c<sub>min</sub> = f<sub>max</sub> ≤ ν.</div>
 <div class="rec"><b>Residualgraph zeichnen</b> ① jede Kante f/c einzeln ② Rest c − f vorwärts (falls &gt; 0) ③ f rückwärts (falls &gt; 0) ④ Kontrolle: beide Richtungen zusammen = c. <b>Ford-Fulkerson-Tabelle</b>: Runde, Pfad, Engpass, |f| nach der Runde.</div>
-<p><b>Fehler</b>: T→S-Kanten mitgezählt · Rückkanten vergessen · Erhaltung nicht geprüft · Kanten aus t heraus (helfen nie).</p>
+<p><b>Fehler</b>: T→S-Kanten mitgezählt · Rückkanten vergessen · Erhaltung nicht geprüft · Kanten aus t heraus (helfen nie).</p>`,
 
-<h3 class="c4">4 · Lineare Programmierung</h3>
+`<h3 class="c4">4 · Lineare Programmierung</h3>
 <p><b>Standardform</b> (P) max cᵀx, Ax ≤ b, x ≥ 0. <b>Umformen</b>: min ↦ max(−c) · ≥ ↦ ·(−1) · = ↦ ≤ und ≥ · freie x = x⁺ − x⁻.</p>
 <p><b>Polyeder</b> {x : Ax ≤ b} – konvex, abgeschlossen. <b>Polytop</b> = beschränktes Polyeder = konvexe Hülle endlich vieler Punkte. P ∩ Q Polyeder (Systeme stapeln). P ∪ Q, P∖Q meist <b>nicht konvex</b> (z. B. [0,1] ∪ [2,3]). P∖(P∖Q) = P ∩ Q.</p>
 <p><b>Ecke</b> (Extremalpunkt): keine echte Konvexkombination ⇔ n linear unabhängige straffe Ungleichungen. Polyeder mit Gerade ⇒ keine Ecke. Ist OPT endlich und gibt es Ecken ⇒ Optimum in einer Ecke.</p>
@@ -116,5 +89,33 @@ window.CHEAT = [
 <p><b>Matching</b>: ν(G) max. Matching, τ(G) min. Vertex Cover. <b>ν ≤ τ</b> (jede Matchingkante braucht eigenen Coverknoten) · τ ≤ 2ν. Bipartit: <b>König ν = τ</b>. <b>Hall</b>: ∃ A-perfektes Matching ⇔ |N(X)| ≥ |X| ∀X ⊆ A. Beweis via König: τ ≤ |A|−1, K Cover, X = A∖K ⇒ N(X) ⊆ K∩B ⇒ |N(X)| ≤ |X|−1 ↯.</p>
 <p class="sm"><b>Berge</b>: M maximum ⇔ kein M-augmentierender (alternierender) Pfad. Bipartit: Suche per BFS/Fluss, O(|V||E|). <b>Folgerungen Hall</b>: k-regulär bipartit (k ≥ 1) ⇒ perfektes Matching; Defekt-Version ν = |A| − max(|X| − |N(X)|). <b>Gallai</b>: α + τ = |V|; ohne isolierte Knoten ν + ρ = |V| (ρ = min. Kantenüberdeckung).</p>
 <p><b>k-Matching</b>: Kantenmenge, jeder Knoten Grad ≤ k; ν = ν₁ ≤ ν₂ ≤ ν₃ ≤ … ν₂ ≤ |V|, ν<sub>k</sub> ≤ k·|V|/2, ν₂ ≤ 3ν, ν<sub>k</sub> ≤ k·τ. Inklusionsmax. 2-Matching ≥ ½ν₂. <b>Gegenbeispiele</b>: K₃: ν = 1, ν₂ = 3 (ν₂ = 3ν) · K₁,₃: ν₃ = 3, τ = 1 · Petersen: ν = 5, ν₂ = 10, ν₃ = 15.</p>
-<div class="rec"><b>ν, ν₂, τ konkret</b> ① obere Schranke (⌊|V|/2⌋, ⌊Σ min(deg,2)/2⌋) ② Lösung einzeichnen ③ τ unten: disjunkte Strukturen (C₅ → 3, K₄ → 3, Kante → 1, Pendelkante erzwingt Nachbar) ④ Cover angeben ⑤ Probe ν ≤ τ.</div>`
+<div class="rec"><b>ν, ν₂, τ konkret</b> ① obere Schranke (⌊|V|/2⌋, ⌊Σ min(deg,2)/2⌋) ② Lösung einzeichnen ③ τ unten: disjunkte Strukturen (C₅ → 3, K₄ → 3, Kante → 1, Pendelkante erzwingt Nachbar) ④ Cover angeben ⑤ Probe ν ≤ τ.</div>
+
+<h3 class="c6">6 · Sortieren</h3>
+<table class="t"><tr><th>Verfahren</th><th>Best</th><th>Worst</th><th>Mittel</th></tr>
+<tr><td>Bubble</td><td>Θ(n)</td><td>Θ(n²)</td><td>Θ(n²)</td></tr>
+<tr><td>Selection</td><td>Θ(n²)</td><td>Θ(n²)</td><td>Θ(n²)</td></tr>
+<tr><td>Insertion</td><td>Θ(n)</td><td>Θ(n²)</td><td>Θ(n²)</td></tr>
+<tr><td>Merge</td><td colspan="3">Θ(n log n) immer, n−1 merge-Aufrufe</td></tr>
+<tr><td>Heapsort</td><td colspan="3">Θ(n log n), in-place</td></tr>
+<tr><td>Quick (fester Pivot)</td><td>Θ(n log n)</td><td>Θ(n²)</td><td>Θ(n log n)</td></tr>
+<tr><td>Random Quick</td><td colspan="3">erwartet ≈ 2n ln n = Θ(n log n)</td></tr></table>
+<p><b>Worst Cases</b>: Quick (1. Element Pivot): sortiert 1,…,n oder absteigend · Insertion: absteigend n,…,1 (n(n−1)/2 Vergl.) · Bubble Best: sortiert (n−1 Vergl., Abbruch „active = 0“).</p>
+<p><b>Insertion</b> ≈ #Inversionen + n. <b>Bubble</b>: #Phasen = max. Weg eines Elements nach links + 1. <b>Merge</b>: T(n) = 2T(n/2) + n−1.</p>
+<p><b>Untere Schranke</b> Vergleichssortierer: Entscheidungsbaum mit ≥ n! Blättern ⇒ Höhe ≥ log₂ n! = Ω(n log n).</p>
+<p><b>Heap</b>: Heapify O(log n), Build-Heap O(n), Heapsort n× Max entfernen. <b>Stabil</b>: Insertion, Bubble, Merge; <b>nicht stabil</b>: Selection, Quick, Heap. <b>In-place</b>: alle außer Merge.</p>
+<p><b>Quick</b>: größeres Teilproblem auf den Stack ⇒ Stack ≤ log₂ n. <b>Erwartungswert</b>: Indikatoren X<sub>ij</sub> (i, j verglichen), P = 2/(j−i+1), Linearität ⇒ Σ ≈ 2n·H<sub>n</sub>.</p>
+<p class="sm"><b>Merge-Beweis</b>: Rekursionsbaum log₂ n Ebenen, je Ebene ≤ n Vergleiche. <b>Quick Partition</b>: Pivot p, links &lt; p, rechts ≥ p, n−1 Vergleiche je Aufruf. <b>Bubble-Beweis Θ(n)</b>: ≥ n−1 Vergleiche in Phase 1 (Ω), sortiert ⇒ keine Vertauschung ⇒ Abbruch (O).</p>
+
+<h3 class="c6">Klausur-Überblick</h3>
+<table class="t"><tr><th>Thema</th><th>typisch (≈ Punkte)</th></tr>
+<tr><td>Komplexität</td><td>L ∈ NP (2–3), Reduktion (5–8), coNP/Graphzahlen</td></tr>
+<tr><td>Entscheidbarkeit</td><td>Rice (6), Tabelle J/N/– (8), Reduktion von H<sub>ε</sub></td></tr>
+<tr><td>Flüsse</td><td>Max-Fluss + Min-Schnitt (12–14), König/Menger-Beweis</td></tr>
+<tr><td>LP</td><td>Polyeder ∩/∪ (6), Dual (4–6), x*/OPT (3), Konvexkomb. (5)</td></tr>
+<tr><td>Approx./Matching</td><td>ν, ν₂, τ (5), Gegenbeispiel (3), FPTAS (8), Hall/König</td></tr>
+<tr><td>Sortieren</td><td>Θ-Tabelle (3–6), Worst-Case-Listen (4), Beweis (3)</td></tr>
+<tr><td>Basiswissen</td><td>Definitionen NP, ≤ₚ, H<sub>ε</sub>, schwache Dualität, Edmonds-Karp, TSP</td></tr></table>
+<div class="rec"><b>Immer</b>: Äquivalenz in beide Richtungen · Laufzeit begründen · Zertifikat + Ablehnung nennen · Schnitt nur S→T · Dual: Koeffizient 0 · Gegenbeispiel konkret nachrechnen · Θ vs. O lesen.</div>
+<p class="sm"><b>Formulierungen</b>: „Angenommen …, dann … Widerspruch.“ · „Sei x beliebig …“ (nicht nur Beispiel) · „Also gilt …, was zu zeigen war.“ · Bei „Beweisen oder widerlegen“: erst Urteil, dann Beweis bzw. konkretes Gegenbeispiel mit nachgerechneten Werten.</p>`
 ];

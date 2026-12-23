@@ -1012,7 +1012,7 @@ function updateExPts() {
 // 2 Seiten DIN A4 (data_cheat.js). Am Bildschirm auf die Breite skaliert, beim Drucken 1:1.
 function renderCheat() {
   view.innerHTML = `<h1>Spickzettel</h1>
-  <p class="mute noprint">Alles Wesentliche aus den 6 Kapiteln auf einem beidseitigen DIN-A4-Blatt: Definitionen, Sätze, Beweisschemata und typische Fallen. Beim Drucken „A4“, „Beidseitig“ und Skalierung 100 % wählen.</p>
+  <p class="mute noprint">Alles Wesentliche aus den 6 Kapiteln auf einem beidseitigen DIN-A4-Blatt im Querformat: Definitionen, Sätze, Beweisschemata und typische Fallen. Beim Drucken „A4“, „Querformat“, „Beidseitig (kurze Kante)“ und Skalierung 100 % wählen.</p>
   <div class="chips noprint" style="margin:10px 0 18px"><button class="pri" id="cprint">Drucken</button> <a href="spickzettel.pdf" download="ALGO2-Spickzettel.pdf" target="_blank" rel="noopener"><button tabindex="-1">PDF herunterladen</button></a></div>
   <div class="cheatpages">${(window.CHEAT || []).map((pg, i) => `<div class="a4holder"><article class="a4" aria-label="Spickzettel Seite ${i + 1} von 2"><div class="a4head"><b>ALGO2 · Spickzettel</b><span>Seite ${i + 1}/2 · ${i ? 'Flüsse · LP · Approximation &amp; Matching' : 'Komplexität · Entscheidbarkeit · Sortieren'}</span></div><div class="a4cols">${pg}</div></article></div>`).join('')}</div>`;
   $('#cprint').onclick = () => window.print();

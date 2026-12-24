@@ -220,14 +220,28 @@ function startSession(topic, mode) {
 }
 const MC = window.CARD_MC || {};
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const RATES = [['0', 'Nochmal', 'red'], ['1', 'Schwer', ''], ['2', 'Gut', 'pri'], ['3', 'Leicht', '']];
-const rateRow = sug => `<div class="rate">${RATES.map(([r, n, c], i) => `<button data-r="${r}" class="${c}${sug === +r ? ' sug' : ''}">${n}<small>Taste ${i + 1}${sug === +r ? ' · Vorschlag' : ''}</small></button>`).join('')}</div>`;
+// Ergebnis wird automatisch bestimmt (MC: Auswahl, eigene Antwort: Claude bzw. Stichwortabgleich); r: 0 falsch, 1 teilweise, 2 richtig
+const RES = ['falsch → zurück in Fach 1', 'teilweise → Fach bleibt, morgen wieder', 'richtig → ein Fach weiter'];
+const nextRow = r => `<div class="row" style="justify-content:space-between;align-items:center">${r === undefined ? '<span></span>' : `<span class="small mute">Lernkartei: ${RES[r]}</span>`}<span class="row" style="margin:0"><button id="again" class="small">Nochmal lösen</button><button class="pri" id="next" data-res="${r === undefined ? '' : r}" ${r === null ? 'disabled' : ''}>Weiter <span class="small">(Enter)</span></button></span></div>`;
+// Stichwortabgleich, falls Claude nicht verfügbar ist
+const STOP = new Set('aber alle allen also auch auf aus bei beim bzw dann dass dem den der des die dies diese dieser durch eine einem einen einer eines falls für gibt hat ist jede jeder jedes kann keine man mit muss nach nicht noch nur oder ohne sich sie sind so über um und von vor wenn wird wir zu zum zur genau gilt immer sein werden heißt'.split(' '));
+const kw = t => [...new Set(String(t).toLowerCase().replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').split(/[^\p{L}\p{N}≤≥⊆∈∉≠⇔⇒∀∃∪∩εαχωντ₀-₉⁰-⁹]+/u).filter(w => w && (w.length >= 4 || /[^a-zäöüß]/.test(w)) && !STOP.has(w)))];
+function autoVerdict(typed, ans) {
+  const A = kw(ans), Y = new Set(kw(typed));
+  if (!typed.trim()) return {urteil: 'falsch', feedback: 'Keine Antwort.', auto: true};
+  const stem = w => w.slice(0, 6);
+  const Ys = new Set([...Y].map(stem));
+  const hit = A.filter(w => Y.has(w) || (w.length >= 6 && Ys.has(stem(w))));
+  const q = A.length ? hit.length / A.length : 0;
+  const urteil = q >= 0.5 ? 'richtig' : q >= 0.25 ? 'teilweise' : 'falsch';
+  return {urteil, auto: true, feedback: `${hit.length} von ${A.length} Stichwörtern der Musterantwort gefunden${hit.length ? ' (' + hit.slice(0, 8).join(', ') + (hit.length > 8 ? ', …' : '') + ')' : ''}.`};
+}
 function cardFront(cur) {
   const quiz = S.cardMode === 'quiz', mc = quiz && MC[cur.id];
   const st = session;
   const head = `<div class="row" style="justify-content:space-between">${tag(cur.t)}<span class="small mute">${quiz ? (mc ? 'Multiple Choice · ' : 'Eigene Antwort · ') : ''}${st.done + 1} / ${st.done + st.q.length}</span></div>`;
   if (!quiz) return `${head}<div class="q">${cur.q}</div>
-      ${st.shown ? `<div class="a">${cur.a}</div>${rateRow(-1)}<div class="row" style="justify-content:flex-end"><button id="again" class="small">Nochmal lösen</button></div>` : `<div style="margin-top:auto"><button class="pri" id="show">Antwort zeigen <span class="small">(Leertaste)</span></button></div>`}`;
+      ${st.shown ? `<div class="a">${cur.a}</div><p class="small mute" style="margin:0">Durchgehen ändert die Lernkartei nicht – geprüft wird im Modus „Abfragen“.</p>${nextRow()}` : `<div style="margin-top:auto"><button class="pri" id="show">Antwort zeigen <span class="small">(Leertaste)</span></button></div>`}`;
   if (mc) {
     if (!st.order) st.order = shuffle(mc.o.map((_, i) => i));
     const picked = st.pick !== undefined && st.pick !== null;
@@ -235,7 +249,7 @@ function cardFront(cur) {
       <div class="mc" role="group" aria-label="Antwortmöglichkeiten">${st.order.map((oi, k) => {
         const cls = !picked ? '' : oi === 0 ? 'ok' : oi === st.pick ? 'bad' : 'dim';
         return `<button data-mc="${oi}" class="${cls}" ${picked ? 'disabled' : ''}><b>${'ABCD'[k]}</b> ${esc(mc.o[oi])}</button>`; }).join('')}</div>
-      ${picked ? `<div class="${st.pick === 0 ? 'ans' : 'pit'}"><b>${st.pick === 0 ? 'Richtig!' : 'Leider falsch.'}</b> Ausführliche Antwort:</div><div class="a">${cur.a}</div>${rateRow(st.pick === 0 ? 2 : 0)}<div class="row" style="justify-content:flex-end"><button id="again" class="small">Nochmal lösen</button></div>`
+      ${picked ? `<div class="${st.pick === 0 ? 'ans' : 'pit'}"><b>${st.pick === 0 ? 'Richtig!' : 'Leider falsch.'}</b> Ausführliche Antwort:</div><div class="a">${cur.a}</div>${nextRow(st.pick === 0 ? 2 : 0)}`
         : `<p class="small mute" style="margin:0">Tasten 1–4 wählen A–D.</p>`}`;
   }
   // eigene Antwort schreiben
@@ -244,14 +258,13 @@ function cardFront(cur) {
       <textarea id="cardans" rows="4" placeholder="Antwort in eigenen Worten …">${esc(st.typed || '')}</textarea>
       <div class="row"><button class="pri" id="check">Antwort prüfen <span class="small">(Strg + Enter)</span></button><button id="skip">Weiß ich nicht</button></div>`;
   const v = st.verdict;
-  const sug = v ? ({richtig: 2, teilweise: 1, falsch: 0})[v.urteil] ?? -1 : (st.typed ? -1 : 0);
+  const res = v ? ({richtig: 2, teilweise: 1, falsch: 0})[v.urteil] : null;
   return `${head}<div class="q">${cur.q}</div>
       ${st.typed ? `<div class="mine"><b>Deine Antwort:</b><div class="pre"></div></div>` : ''}
       <div class="a"><b>Musterantwort:</b><br>${cur.a}</div>
-      <div id="verdict">${v ? `<div class="${v.urteil === 'richtig' ? 'ans' : v.urteil === 'teilweise' ? 'hint' : 'pit'}"><b>Claude: ${esc(v.urteil)}.</b> <span class="fbt"></span></div>`
-        : st.typed && sample ? `<div class="row"><button id="judge">Von Claude bewerten lassen</button><span class="small mute" id="jstat"></span></div>`
-        : `<p class="small mute" style="margin:0">Vergleiche selbst und bewerte dich:</p>`}</div>
-      ${rateRow(sug)}<div class="row" style="justify-content:flex-end"><button id="again" class="small">Nochmal lösen</button></div>`;
+      <div id="verdict">${v ? `<div class="${v.urteil === 'richtig' ? 'ans' : v.urteil === 'teilweise' ? 'hint' : 'pit'}"><b>${v.urteil === 'richtig' ? '✓ Richtig' : v.urteil === 'teilweise' ? '◐ Teilweise richtig' : '✗ Falsch'}</b> <span class="small mute">(${v.auto ? 'automatischer Stichwortabgleich' : 'bewertet von Claude'})</span><br><span class="fbt"></span></div>`
+        : `<p class="small mute" id="jstat" style="margin:0">Claude prüft deine Antwort …</p>`}</div>
+      ${nextRow(res)}`;
 }
 function renderCards(topic) {
   if (!session || session.topic !== (topic || '')) startSession(topic, 'faellig');
@@ -261,8 +274,8 @@ function renderCards(topic) {
   view.innerHTML = `
   <h1>Karteikarten</h1>
   <div class="seg" role="group" aria-label="Lernmodus">
-   <a href="#" data-cm="flip" aria-current="${!quiz}">Durchgehen <small>umdrehen &amp; selbst bewerten</small></a>
-   <a href="#" data-cm="quiz" aria-current="${quiz}">Abfragen <small>Antwort schreiben oder Multiple Choice</small></a>
+   <a href="#" data-cm="flip" aria-current="${!quiz}">Durchgehen <small>umdrehen &amp; lesen</small></a>
+   <a href="#" data-cm="quiz" aria-current="${quiz}">Abfragen <small>Antwort wird automatisch geprüft</small></a>
   </div>
   <div class="chips" style="margin:10px 0 14px">
    <a href="#karten"><button class="chip" aria-pressed="${!topic}">Alle Kapitel</button></a>
@@ -280,7 +293,7 @@ function renderCards(topic) {
    </div>
    <div class="box">
     <h3>Lernkartei</h3>
-    <p class="small mute">Karten wandern bei „Gut“ ein Fach weiter und kommen später wieder (1, 2, 4, 8, 16 Tage). „Nochmal“ schickt sie zurück in Fach 1. Im Abfrage-Modus schlägt die App eine Bewertung vor; du entscheidest.</p>
+    <p class="small mute">Im Modus „Abfragen“ prüft die App deine Antwort: Multiple Choice direkt, eigene Antworten bewertet Claude (sonst ein Stichwortabgleich mit der Musterantwort). Richtig ⇒ ein Fach weiter (wieder nach 1, 2, 4, 8, 16 Tagen), teilweise ⇒ morgen wieder, falsch ⇒ zurück in Fach 1. „Durchgehen“ ändert die Lernkartei nicht.</p>
     ${boxes.map((n, b) => `<div class="chap" style="grid-template-columns:minmax(0,7em) minmax(0,1fr) auto"><span>${b === 0 ? 'Neu' : 'Fach ' + b}</span><div class="bar"><i style="width:${Math.min(100, n / Math.max(1, CARDS.length) * 250)}%;background:${b === 0 ? 'var(--line)' : b < 3 ? 'var(--mid)' : 'var(--ok)'}"></i></div><span class="small">${n}</span></div>`).join('')}
     <p class="small mute" style="margin:12px 0 0">${Object.keys(MC).length} Karten haben eine Multiple-Choice-Variante, die übrigen ${CARDS.length - Object.keys(MC).length} fragen eine eigene Antwort ab.</p>
     <div class="row" style="margin-top:14px"><label for="npd" class="small">Neue Karten pro Sitzung</label><input id="npd" type="number" min="1" max="100" value="${S.newPerDay}" style="width:90px"></div>
@@ -300,9 +313,8 @@ function renderCards(topic) {
   }
   $('#check')?.addEventListener('click', () => checkCard(topic, cur));
   $('#again')?.addEventListener('click', () => { resetCard(); renderCards(topic); });
-  $('#skip')?.addEventListener('click', () => { session.typed = ''; session.shown = true; renderCards(topic); });
-  $('#judge')?.addEventListener('click', () => judgeCard(topic, cur));
-  view.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => rate(+b.dataset.r, topic)));
+  $('#skip')?.addEventListener('click', () => { session.typed = ''; session.shown = true; session.verdict = {urteil: 'falsch', feedback: 'Nicht gewusst – lies die Musterantwort und versuch es beim nächsten Mal.', auto: true}; renderCards(topic); });
+  $('#next')?.addEventListener('click', e => nextCard(e.currentTarget.dataset.res, topic));
   view.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { startSession(topic, b.dataset.m); renderCards(topic); }));
   $('#npd').addEventListener('change', e => { S.newPerDay = Math.max(1, Math.min(100, +e.target.value || 15)); save(); });
 }
@@ -310,6 +322,8 @@ function resetCard() { if (session) { session.shown = false; session.pick = null
 function checkCard(topic, cur) {
   session.typed = ($('#cardans')?.value || '').trim();
   session.shown = true;
+  if (!session.typed) session.verdict = {urteil: 'falsch', feedback: 'Keine Antwort – schau dir die Musterantwort an.', auto: true};
+  else if (!sample) session.verdict = autoVerdict(session.typed, cur.a);
   renderCards(topic);
   if (session.typed && sample) judgeCard(topic, cur);
 }
@@ -330,9 +344,16 @@ Antworte nur mit JSON: {"urteil": "richtig" | "teilweise" | "falsch", "feedback"
     session.verdict = {urteil: u, feedback: String(r?.feedback || '').slice(0, 800)};
     renderCards(topic);
   } catch (e) {
-    if (stat) stat.textContent = e?.code === 'rate_limited' ? 'Gerade zu viele Anfragen – bewerte dich selbst.' : 'Claude ist gerade nicht verfügbar – bewerte dich selbst.';
-    if (btn) btn.disabled = false;
+    if (!session || session.q[0] !== id) return;
+    session.verdict = autoVerdict(session.typed, cur.a);
+    session.verdict.feedback = (e?.code === 'rate_limited' ? 'Claude ist gerade ausgelastet. ' : 'Claude ist gerade nicht erreichbar. ') + session.verdict.feedback;
+    renderCards(topic);
   }
+}
+// Weiter: im Abfrage-Modus wird das automatische Ergebnis in die Lernkartei übernommen, beim Durchgehen nicht
+function nextCard(res, topic) {
+  if (res === '' || res === undefined) { session.q.shift(); session.done++; resetCard(); renderCards(topic); return; }
+  rate(+res, topic);
 }
 function rate(r, topic) {
   const id = session.q.shift();
@@ -355,7 +376,7 @@ addEventListener('keydown', e => {
   const mcOpen = S.cardMode === 'quiz' && MC[session.q[0]] && !answered;
   if (mcOpen && '1234'.includes(e.key) && e.key && session.order) { session.pick = session.order[+e.key - 1]; renderCards(topic); }
   else if (e.key === ' ' && S.cardMode !== 'quiz' && !session.shown) { e.preventDefault(); session.shown = true; route(); }
-  else if (answered && '1234'.includes(e.key) && e.key) rate(+e.key - 1, topic);
+  else if (answered && e.key === 'Enter') { const b = $('#next'); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
 });
 
 // ================= Themen =================

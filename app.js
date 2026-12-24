@@ -132,6 +132,7 @@ function route() {
   else if (base === 'klausur') renderExam(h.slice(8));
   else if (base === 'uebungen') renderEx(h.split('-')[1]);
   else if (base === 'test') renderQuiz(h.split('-')[1]);
+  else if (base === 'beweise') renderProofs(h.split('-')[1]);
   else if (base === 'spickzettel') renderCheat();
   else renderHome();
   document.body.classList.toggle('cheatmode', base === 'spickzettel');
@@ -1006,6 +1007,48 @@ function updateExPts() {
     if (el) el.textContent = `${fmtP(Math.round(r[0] * 2) / 2)} / ${fmtP(r[1])} P.`;
   });
   tot.textContent = `${fmtP(Math.round(all[0] * 2) / 2)} von ${fmtP(all[1])} Punkten`;
+}
+
+// ================= Skript-Beweise =================
+// data_proofs.js: s = "b" im Skript bewiesen (erklärt), "u" als Übung vermerkt (Übungsaufgabe), "o" ohne Beweis
+const PST = {b: 'Beweis im Skript', u: 'Übung im Skript', o: 'ohne Beweis'};
+function renderProofs(topic) {
+  const all = window.PROOFS || [];
+  const ps = all.filter(p => !topic || p.t === topic);
+  const kaps = [...new Set(all.map(p => p.t))];
+  const cnt = s => ps.filter(p => p.s === s).length;
+  const ex = ps.filter(p => p.s === 'u');
+  const exDone = ex.filter(p => S.ex['bw-' + p.id] !== undefined).length;
+  view.innerHTML = `<h1>Skript-Beweise</h1>
+  <p class="mute">Alle Sätze, Lemmata und Korollare aus dem Vorlesungsskript (Kapitel 1–5; Sortieren kommt im Skript nicht vor). ${cnt('b')} Beweise stehen im Skript und sind hier Schritt für Schritt erklärt, ${cnt('u')} sind im Skript als Übung vermerkt und stehen unten als Übungsaufgaben zum Selberlösen, ${cnt('o')} Aussagen haben im Skript keinen Beweis und bekommen eine kurze Begründung.</p>
+  <div class="seg" role="group" aria-label="Kapitel wählen"><a href="#beweise" aria-current="${!topic}">Alle <small>${all.length}</small></a>${kaps.map(k => `<a href="#beweise-${k}" aria-current="${topic === k}">${esc(TOP[k].name)} <small>${all.filter(p => p.t === k).length}</small></a>`).join('')}</div>
+  <div class="toc" style="margin:8px 0 4px"><a href="#" data-j="pf-ov"><button class="chip">Übersicht</button></a><a href="#" data-j="pf-b"><button class="chip">Erklärte Beweise (${cnt('b')})</button></a><a href="#" data-j="pf-u"><button class="chip">Übungen (${exDone}/${cnt('u')})</button></a><a href="#" data-j="pf-o"><button class="chip">Ohne Beweis (${cnt('o')})</button></a></div>
+  <section id="pf-ov" style="margin-top:20px"><h2>Übersicht</h2><div class="pfbox"><table class="pftab"><thead><tr><th>Nr.</th><th>Aussage</th><th>im Skript</th></tr></thead><tbody>
+   ${ps.map(p => `<tr><td><a href="#" data-j="pf-${esc(p.id)}">${esc(p.nr)}</a></td><td>${esc(p.title)} ${topic ? '' : tag(p.t)}</td><td><span class="pf-st ${p.s}">${PST[p.s]}</span></td></tr>`).join('')}
+  </tbody></table></div></section>
+  <section id="pf-b" style="margin-top:26px"><h2>Erklärte Beweise</h2>
+   ${ps.filter(p => p.s === 'b').map(p => `<details class="def pf" id="pf-${esc(p.id)}"><summary><b>${esc(p.nr)}</b> – ${esc(p.title)} ${topic ? '' : tag(p.t)}</summary><div class="dd">
+     <div class="lab">Aussage</div><div>${esc(p.stmt)}</div>
+     <div class="lab">Beweisidee</div><div>${esc(p.idea)}</div>
+     <div class="lab">Beweis Schritt für Schritt</div><ol>${p.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+     ${p.note ? `<div class="hint" style="margin-top:8px"><b>Merke:</b> ${esc(p.note)}</div>` : ''}</div></details>`).join('')}
+  </section>
+  <section id="pf-u" style="margin-top:26px"><h2>Im Skript als Übung vermerkt</h2><p class="mute">Diese Beweise lässt das Skript offen („Beweis: Übung“). Schreib deinen Beweis selbst, lass ihn bewerten oder geh die Musterlösung Schritt für Schritt durch.</p><div id="pf-ex"></div></section>
+  <section id="pf-o" style="margin-top:26px"><h2>Im Skript ohne Beweis</h2>
+   ${ps.filter(p => p.s === 'o').map(p => `<details class="def pf" id="pf-${esc(p.id)}"><summary><b>${esc(p.nr)}</b> – ${esc(p.title)} ${topic ? '' : tag(p.t)}</summary><div class="dd">
+     <div class="lab">Aussage</div><div>${esc(p.stmt)}</div><div class="lab">Warum es gilt</div><div>${esc(p.why)}</div></div></details>`).join('')}
+  </section>`;
+  const box = $('#pf-ex');
+  ex.forEach(p => {
+    const it = {id: 'bw-' + p.id, title: p.nr + ' · ' + p.title, topic: p.t, q: p.q, hint: p.hint, steps: p.steps.map(esc), answer: p.answer, pts: p.pts};
+    const el = partEl(it.id, it, {id: it.title, title: it.title}, null, 'ex'); el.id = 'pf-' + p.id;
+    box.appendChild(el);
+  });
+  view.querySelectorAll('[data-j]').forEach(a => a.addEventListener('click', ev => {
+    ev.preventDefault(); const t = document.getElementById(a.dataset.j); if (!t) return;
+    if (t.tagName === 'DETAILS') t.open = true;
+    t.scrollIntoView({behavior: 'smooth'});
+  }));
 }
 
 // ================= Spickzettel =================

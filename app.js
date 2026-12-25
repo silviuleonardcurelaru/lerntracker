@@ -213,6 +213,7 @@ let session = null;
 function startSession(topic, mode) {
   let q;
   if (mode === 'alle') q = CARDS.filter(c => !topic || c.t === topic).map(c => c.id);
+  else if (/^fach\d$/.test(mode)) { const f = +mode[4]; q = CARDS.filter(c => (!topic || c.t === topic) && ((S.cards[c.id]?.b) || 0) === f).map(c => c.id); }
   else if (mode === 'schwach') q = CARDS.filter(c => (!topic || c.t === topic) && S.cards[c.id] && S.cards[c.id].b <= 2).map(c => c.id);
   else q = [...dueCards(topic).map(c => c.id), ...newCards(topic).slice(0, S.newPerDay).map(c => c.id)];
   for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
@@ -239,7 +240,7 @@ function autoVerdict(typed, ans) {
 function cardFront(cur) {
   const quiz = S.cardMode === 'quiz', mc = quiz && MC[cur.id];
   const st = session;
-  const head = `<div class="row" style="justify-content:space-between">${tag(cur.t)}<span class="small mute">${quiz ? (mc ? 'Multiple Choice · ' : 'Eigene Antwort · ') : ''}${st.done + 1} / ${st.done + st.q.length}</span></div>`;
+  const head = `<div class="row" style="justify-content:space-between">${tag(cur.t)}<span class="small mute">${quiz ? (mc ? 'Multiple Choice · ' : 'Eigene Antwort · ') : ''}${st.done + 1} / ${st.done + st.q.length}${/^fach/.test(st.mode) ? ' · ' + (st.mode === 'fach0' ? 'Neu' : 'Fach ' + st.mode[4]) : ''}</span></div>`;
   if (!quiz) return `${head}<div class="q">${cur.q}</div>
       ${st.shown ? `<div class="a">${cur.a}</div><p class="small mute" style="margin:0">Durchgehen ändert die Lernkartei nicht – geprüft wird im Modus „Abfragen“.</p>${nextRow()}` : `<div style="margin-top:auto"><button class="pri" id="show">Antwort zeigen <span class="small">(Leertaste)</span></button></div>`}`;
   if (mc) {
@@ -268,7 +269,8 @@ function cardFront(cur) {
 }
 function renderCards(topic) {
   if (!session || session.topic !== (topic || '')) startSession(topic, 'faellig');
-  const boxes = [0, 1, 2, 3, 4, 5].map(b => CARDS.filter(c => (!topic || c.t === topic) && ((S.cards[c.id]?.b) || 0) === b).length);
+  const inTopic = CARDS.filter(c => !topic || c.t === topic), tot = inTopic.length, mcN = inTopic.filter(c => MC[c.id]).length;
+  const boxes = [0, 1, 2, 3, 4, 5].map(b => inTopic.filter(c => ((S.cards[c.id]?.b) || 0) === b).length);
   const cur = session.q[0] ? CARDS.find(c => c.id === session.q[0]) : null;
   const quiz = S.cardMode === 'quiz';
   view.innerHTML = `
@@ -294,8 +296,9 @@ function renderCards(topic) {
    <div class="box">
     <h3>Lernkartei</h3>
     <p class="small mute">Im Modus „Abfragen“ prüft die App deine Antwort: Multiple Choice direkt, eigene Antworten bewertet Claude (sonst ein Stichwortabgleich mit der Musterantwort). Richtig ⇒ ein Fach weiter (wieder nach 1, 2, 4, 8, 16 Tagen), teilweise ⇒ morgen wieder, falsch ⇒ zurück in Fach 1. „Durchgehen“ ändert die Lernkartei nicht.</p>
-    ${boxes.map((n, b) => `<div class="chap" style="grid-template-columns:minmax(0,7em) minmax(0,1fr) auto"><span>${b === 0 ? 'Neu' : 'Fach ' + b}</span><div class="bar"><i style="width:${Math.min(100, n / Math.max(1, CARDS.length) * 250)}%;background:${b === 0 ? 'var(--line)' : b < 3 ? 'var(--mid)' : 'var(--ok)'}"></i></div><span class="small">${n}</span></div>`).join('')}
-    <p class="small mute" style="margin:12px 0 0">${Object.keys(MC).length} Karten haben eine Multiple-Choice-Variante, die übrigen ${CARDS.length - Object.keys(MC).length} fragen eine eigene Antwort ab.</p>
+    <p class="small" style="margin:10px 0 6px"><b>${topic ? esc(TOP[topic].nr + '. ' + TOP[topic].name) : 'Alle Kapitel'}</b> · ${tot} Karten. Tippe auf ein Fach, um nur dessen Karten zu lernen.</p>
+    ${boxes.map((n, b) => `<button class="fach" data-fach="${b}" aria-pressed="${session.mode === 'fach' + b}" ${n ? '' : 'disabled'}><span>${b === 0 ? 'Neu' : 'Fach ' + b}</span><div class="bar"><i style="width:${n / Math.max(1, tot) * 100}%;background:${b === 0 ? 'var(--mute)' : b < 3 ? 'var(--mid)' : 'var(--ok)'}"></i></div><span class="small">${n} ${n === 1 ? 'Karte' : 'Karten'}</span></button>`).join('')}
+    <p class="small mute" style="margin:12px 0 0">${mcN} dieser Karten haben eine Multiple-Choice-Variante, die übrigen ${tot - mcN} fragen eine eigene Antwort ab.</p>
     <div class="row" style="margin-top:14px"><label for="npd" class="small">Neue Karten pro Sitzung</label><input id="npd" type="number" min="1" max="100" value="${S.newPerDay}" style="width:90px"></div>
    </div>
   </div>`;
@@ -316,6 +319,7 @@ function renderCards(topic) {
   $('#skip')?.addEventListener('click', () => { session.typed = ''; session.shown = true; session.verdict = {urteil: 'falsch', feedback: 'Nicht gewusst – lies die Musterantwort und versuch es beim nächsten Mal.', auto: true}; renderCards(topic); });
   $('#next')?.addEventListener('click', e => nextCard(e.currentTarget.dataset.res, topic));
   view.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { startSession(topic, b.dataset.m); renderCards(topic); }));
+  view.querySelectorAll('[data-fach]').forEach(b => b.addEventListener('click', () => { startSession(topic, 'fach' + b.dataset.fach); renderCards(topic); }));
   $('#npd').addEventListener('change', e => { S.newPerDay = Math.max(1, Math.min(100, +e.target.value || 15)); save(); });
 }
 function resetCard() { if (session) { session.shown = false; session.pick = null; session.order = null; session.typed = ''; session.verdict = null; } }

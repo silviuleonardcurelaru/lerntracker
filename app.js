@@ -19,7 +19,7 @@ const LS = 'algo2-tracker-v1';
 const PARTS = [];
 EXAMS.forEach(e => e.tasks.forEach(t => t.parts.forEach(p => PARTS.push({key: `${e.id}/${t.id}/${p.id}`, exam: e, task: t, part: p, topic: t.topic, pts: p.pts}))));
 const EXSETS = [
-  {id: '2627', name: 'WiSe 2026/27', sheets: EXS, note: 'Ausgewählte Aufgaben der aktuellen Blätter 2–10. Für diese Blätter gibt es noch keine Musterlösung, die Lösungswege sind selbst ausgearbeitet.'},
+  {id: '2627', name: 'WiSe 2026/27', sheets: EXS, note: 'Blätter 2–9 mit allen Aufgaben: Die Lösungswege folgen den inoffiziellen Lösungsvorschlägen aus dem Tutorium (kein offizielles Material), Fehler darin sind korrigiert und unter „Achtung“ vermerkt. Blatt 10 (ausgewählte Aufgaben) ist selbst ausgearbeitet.'},
   {id: '2526', name: 'WiSe 2025/26', sheets: window.EXERCISES_2526 || [], note: 'Blätter 2–13. Die Lösungen der Blätter 3–13 folgen den offiziellen Musterlösungen („Vorstellung“), Blatt 2 ist selbst ausgearbeitet.'},
   {id: '2425', name: 'WiSe 2024/25', sheets: window.EXERCISES_2425 || [], note: 'Blätter 0–13. Es gibt keine offiziellen Lösungen: Aufgaben, die 2025/26 wiederkamen, übernehmen deren Musterlösung, alle anderen sind selbst ausgearbeitet.'}
 ];

@@ -1095,12 +1095,12 @@ function fitCheat() {
 addEventListener('resize', () => { if (document.body.classList.contains('cheatmode')) fitCheat(); });
 
 // ================= Schnelltest =================
+// 20 Multiple-Choice-Fragen je Runde. Pool: alle Multiple-Choice-Karten + aus den Wahr/Falsch-Aussagen gebaute Fragen
+// („Welche Aussage ist wahr/falsch?“: die Aussage + 3 Aussagen mit umgekehrtem Wahrheitswert aus demselben Kapitel)
 let quiz = null;
-// Fragenpool: Wahr/Falsch-Aussagen + aus den Multiple-Choice-Karten erzeugte Aussagen
-// („Ist das die richtige Antwort auf …?“ – mit zufällig richtiger oder falscher Antwortoption)
 const QPOOL = [...QUIZ.map((q, i) => ({id: String(i), t: q.t})),
   ...CARDS.filter(c => MC[c.id]).map(c => ({id: 'm:' + c.id, t: c.t}))];
-const QROUND = 10;
+const QROUND = 20;
 function poolFor(topic) { return QPOOL.filter(x => !topic || x.t === topic).map(x => x.id); }
 // Ziehen ohne Zurücklegen: Eine Frage kommt erst wieder, wenn alle anderen des Pools dran waren
 function newQuiz(topic) {
@@ -1109,49 +1109,68 @@ function newQuiz(topic) {
   let bag = (S.qbag[k] || []).filter(id => pool.includes(id));
   const pick = [], last = (quiz && quiz.topic === (topic || '')) ? quiz.q.map(x => x.id) : [];
   while (pick.length < Math.min(QROUND, pool.length)) {
-    // neuer Durchgang: gerade gestellte Fragen ans Ende, damit nichts direkt wiederkommt
     if (!bag.length) { const rest = pool.filter(id => !pick.includes(id)); bag = [...shuffle(rest.filter(id => !last.includes(id))), ...shuffle(rest.filter(id => last.includes(id)))]; }
     pick.push(bag.shift());
   }
   S.qbag[k] = bag; save();
-  quiz = {topic: topic || '', q: pick.map(makeQ), pos: 0, right: 0, answered: null};
+  quiz = {topic: topic || '', q: pick.map(makeQ), pos: 0, right: 0, pick: null};
 }
-// konkrete Frage erzeugen (bei Karten-Fragen jedes Mal neu ausgelost: richtige oder falsche Option)
+// konkrete Frage erzeugen; Antwortreihenfolge und Ablenker werden jedes Mal neu ausgelost
 function makeQ(id) {
-  if (!id.startsWith('m:')) { const q = QUIZ[+id]; return {id, t: q.t, s: q.s, v: q.v, e: q.e}; }
-  const cid = id.slice(2), c = CARDS.find(x => x.id === cid), m = MC[cid];
-  const ok = Math.random() < 0.5, o = ok ? 0 : 1 + Math.floor(Math.random() * (m.o.length - 1));
-  return {id, t: c.t, ask: strip(m.q || c.q), s: m.o[o], v: ok, e: ok ? 'Das ist die richtige Antwort.' : 'Richtig wäre: ' + m.o[0]};
+  if (id.startsWith('m:')) {
+    const cid = id.slice(2), c = CARDS.find(x => x.id === cid), m = MC[cid];
+    const order = shuffle(m.o.map((_, i) => i));
+    return {id, t: c.t, qh: m.q ? esc(m.q) : c.q, opts: order.map(i => esc(m.o[i])), ok: order.indexOf(0), eh: c.a};
+  }
+  const q = QUIZ[+id];
+  let others = shuffle(QUIZ.filter(x => x !== q && x.v !== q.v && x.t === q.t));
+  if (others.length < 3) others = [...others, ...shuffle(QUIZ.filter(x => x.v !== q.v && x.t !== q.t))];
+  const set = shuffle([q, ...others.slice(0, 3)]);
+  return {id, t: q.t, qh: q.v ? 'Welche Aussage ist <b>wahr</b>?' : 'Welche Aussage ist <b>falsch</b>?', opts: set.map(x => esc(x.s)), ok: set.indexOf(q),
+    eh: `${esc(q.e)}<ul class="small" style="margin:8px 0 0;padding-left:20px">${set.filter(x => x !== q).map(x => `<li>„${esc(x.s)}“ ist ${x.v ? 'wahr' : 'falsch'}${x.e ? ': ' + esc(x.e) : ''}</li>`).join('')}</ul>`};
 }
+function quizPick(k, topic) {
+  const q = quiz.q[quiz.pos]; if (!q || quiz.pick !== null) return;
+  quiz.pick = k; const ok = k === q.ok; if (ok) quiz.right++;
+  S.quiz[q.id] = ok ? 1 : 0; logDay(); save(); renderQuiz(topic);
+}
+function quizNext(topic) { quiz.pos++; quiz.pick = null; renderQuiz(topic); }
 function renderQuiz(topic) {
   if (!quiz || quiz.topic !== (topic || '')) newQuiz(topic);
-  const q = quiz.q[quiz.pos], i = q && q.id;
+  const q = quiz.q[quiz.pos];
   const ids = poolFor(topic), total = ids.length;
   const known = ids.filter(k => S.quiz[k] === 1).length;
-  view.innerHTML = `<h1>Schnelltest: wahr oder falsch?</h1>
+  const picked = quiz.pick !== null;
+  view.innerHTML = `<h1>Schnelltest</h1>
+  <p class="mute" style="margin-top:-6px">${quiz.q.length} Multiple-Choice-Fragen pro Runde, jedes Mal neu gezogen und gemischt.</p>
   <div class="chips" style="margin:10px 0 16px">
    <a href="#test"><button class="chip" aria-pressed="${!topic}">Gemischt</button></a>
    ${T.map(t => `<a href="#test-${t.id}"><button class="chip" aria-pressed="${topic === t.id}">${esc(t.name)}</button></a>`).join('')}
   </div>
   <div class="hero"><div>
   ${q ? `<div class="flash">
-    <div class="row" style="justify-content:space-between">${tag(q.t)}<span class="small mute">Frage ${quiz.pos + 1} / ${quiz.q.length}</span></div>
-    ${q.ask ? `<div class="small mute" style="margin-top:6px">Stimmt diese Antwort?</div><div class="q" style="font-size:17px">${esc(q.ask)}</div><div class="qz">→ ${esc(q.s)}</div>` : `<div class="qz">${esc(q.s)}</div>`}
-    ${quiz.answered === null ? `<div class="row" style="margin-top:auto"><button class="pri" data-v="1">Wahr</button><button class="red" data-v="0">Falsch</button></div>`
-     : `<div class="${quiz.answered ? 'ans' : 'pit'}"><b>${quiz.answered ? 'Richtig!' : 'Leider falsch.'}</b> ${q.ask ? `Die Antwort ist <b>${q.v ? 'richtig' : 'falsch'}</b>.` : `Die Aussage ist <b>${q.v ? 'wahr' : 'falsch'}</b>.`} ${esc(q.e)}</div>
-        <div><button class="pri" id="nx">${quiz.pos + 1 < quiz.q.length ? 'Weiter' : 'Auswertung'}</button></div>`}
-   </div>` : `<div class="flash"><div class="q">${quiz.right} von ${quiz.q.length} richtig</div><p>${quiz.right >= 8 ? 'Stark!' : 'Schau dir die Erklärungen in den Kapiteln an und versuch es nochmal.'}</p><div><button class="pri" id="again">Neue Runde</button></div><p class="small mute">Jede Runde zieht neue Fragen: Eine Frage kommt erst wieder, wenn alle ${total} Fragen dieses Bereichs dran waren.</p></div>`}
+    <div class="row" style="justify-content:space-between">${tag(q.t)}<span class="small mute">Frage ${quiz.pos + 1} / ${quiz.q.length} · ${quiz.right} richtig</span></div>
+    <div class="q">${q.qh}</div>
+    <div class="mc" role="group" aria-label="Antwortmöglichkeiten">${q.opts.map((o, k) => {
+      const cls = !picked ? '' : k === q.ok ? 'ok' : k === quiz.pick ? 'bad' : 'dim';
+      return `<button data-qk="${k}" class="${cls}" ${picked ? 'disabled' : ''}><b>${'ABCD'[k]}</b> ${o}</button>`; }).join('')}</div>
+    ${picked ? `<div class="${quiz.pick === q.ok ? 'ans' : 'pit'}"><b>${quiz.pick === q.ok ? 'Richtig!' : 'Leider falsch.'}</b> Richtig ist ${'ABCD'[q.ok]}.</div><div class="a">${q.eh}</div>
+       <div class="row" style="justify-content:flex-end"><button class="pri" id="nx">${quiz.pos + 1 < quiz.q.length ? 'Weiter' : 'Auswertung'} <span class="small">(Enter)</span></button></div>`
+     : `<p class="small mute" style="margin:0">Tasten 1–4 wählen A–D.</p>`}
+   </div>` : `<div class="flash"><div class="q">${quiz.right} von ${quiz.q.length} richtig</div><div class="bar" style="margin:4px 0 10px"><i style="width:${quiz.right / Math.max(1, quiz.q.length) * 100}%;background:${quiz.right >= 0.8 * quiz.q.length ? 'var(--ok)' : 'var(--mid)'}"></i></div><p>${quiz.right >= 0.8 * quiz.q.length ? 'Stark!' : 'Schau dir die Erklärungen in den Kapiteln an und versuch es nochmal.'}</p><div><button class="pri" id="again">Neue Runde</button></div><p class="small mute">Jede Runde zieht neue Fragen: Eine Frage kommt erst wieder, wenn alle ${total} Fragen dieses Bereichs dran waren.</p></div>`}
   </div>
-  <div class="box"><h3>Dein Schnelltest-Stand</h3><p><b>${known}</b> von ${total} Aussagen zuletzt richtig beantwortet.</p>
+  <div class="box"><h3>Dein Schnelltest-Stand</h3><p><b>${known}</b> von ${total} Fragen zuletzt richtig beantwortet.</p>
    <div class="bar"><i style="width:${known / Math.max(1, total) * 100}%;background:var(--blue)"></i></div></div></div>`;
-  view.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => {
-    const ok = (b.dataset.v === '1') === q.v;
-    quiz.answered = ok; if (ok) quiz.right++;
-    S.quiz[i] = ok ? 1 : 0; logDay(); save(); renderQuiz(topic);
-  }));
-  $('#nx')?.addEventListener('click', () => { quiz.pos++; quiz.answered = null; renderQuiz(topic); });
+  view.querySelectorAll('[data-qk]').forEach(b => b.addEventListener('click', () => quizPick(+b.dataset.qk, topic)));
+  $('#nx')?.addEventListener('click', () => quizNext(topic));
   $('#again')?.addEventListener('click', () => { newQuiz(topic); renderQuiz(topic); });
 }
+addEventListener('keydown', e => {
+  if (!location.hash.startsWith('#test') || !quiz || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  const topic = location.hash.split('-')[1], q = quiz.q[quiz.pos]; if (!q) return;
+  if (quiz.pick === null && '1234'.includes(e.key) && e.key && +e.key <= q.opts.length) quizPick(+e.key - 1, topic);
+  else if (quiz.pick !== null && e.key === 'Enter') { e.preventDefault(); quizNext(topic); }
+});
 
 // Markdown-Export: Karten als Zeilen
 addEventListener('claude:export', e => e.detail.setRows?.('#view', CARDS.map(c => ({Kapitel: TOP[c.t].name, Frage: strip(c.q), Antwort: strip(c.a), Fach: String(S.cards[c.id]?.b || 0)}))));

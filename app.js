@@ -99,13 +99,23 @@ function stats(topic) {
   const ptsTot = ps.reduce((a, p) => a + p.pts, 0);
   const ptsGot = ps.reduce((a, p) => a + p.pts * pVal(p.key, S.parts[p.key]), 0);
   const examScore = ptsTot ? ptsGot / ptsTot : 0;
-  const exScore = xs.length ? xs.reduce((a, x) => a + pVal(x.id, S.ex[x.id]), 0) / xs.length : 0;
+  // Übungsblätter und Beweis-Übungen: nach Punkten gewichtet (Aufgaben ohne Punktangabe zählen 1 Punkt)
+  const bs = (window.PROOFS || []).filter(p => p.s === 'u' && (!topic || p.t === topic)).map(p => ({id: 'bw-' + p.id, pts: p.pts || 1}));
+  const exTot = xs.reduce((a, x) => a + (x.pts || 1), 0);
+  const exGot = xs.reduce((a, x) => a + (x.pts || 1) * pVal(x.id, S.ex[x.id]), 0);
+  const exScore = exTot ? exGot / exTot : 0;
+  const pfTot = bs.reduce((a, x) => a + x.pts, 0);
+  const pfGot = bs.reduce((a, x) => a + x.pts * pVal(x.id, S.ex[x.id]), 0);
+  const pfScore = pfTot ? pfGot / pfTot : 0;
   const qScore = qs.length ? qs.filter(([q, i]) => S.quiz[i] === 1).length / qs.length : 0;
   const mastered = cs.filter(c => (S.cards[c.id]?.b || 0) >= 3).length;
   const seen = cs.filter(c => S.cards[c.id]).length;
   const partsDone = ps.filter(p => S.parts[p.key] !== undefined).length;
-  const overall = 0.4 * cardScore + 0.4 * examScore + 0.1 * exScore + 0.1 * qScore;
-  return {cs, ps, cardScore, examScore, exScore, qScore, overall, mastered, seen, partsDone, ptsTot, ptsGot};
+  // Gewichte; Bereiche ohne Aufgaben in diesem Kapitel (z.B. keine Beweis-Übungen) werden anteilig auf die übrigen verteilt
+  const parts = [[0.35, cardScore, cs.length], [0.35, examScore, ptsTot], [0.15, exScore, exTot], [0.05, pfScore, pfTot], [0.10, qScore, qs.length]].filter(x => x[2]);
+  const wsum = parts.reduce((a, x) => a + x[0], 0);
+  const overall = wsum ? parts.reduce((a, x) => a + x[0] * x[1], 0) / wsum : 0;
+  return {cs, ps, cardScore, examScore, exScore, pfScore, qScore, overall, mastered, seen, partsDone, ptsTot, ptsGot, exTot, exGot, pfTot, pfGot};
 }
 function dueCards(topic) {
   const t = today();
@@ -162,6 +172,8 @@ function renderHome() {
      <div class="small" style="line-height:1.7">
       <div><b>${all.mastered}</b> von ${CARDS.length} Karten sicher</div>
       <div><b>${Math.round(all.ptsGot)}</b> von ${all.ptsTot} Klausurpunkten gelöst</div>
+      <div><b>${fmtP(Math.round(all.exGot * 2) / 2)}</b> von ${fmtP(all.exTot)} Übungsblatt-Punkten</div>
+      <div><b>${fmtP(Math.round(all.pfGot * 2) / 2)}</b> von ${fmtP(all.pfTot)} Punkten bei Beweis-Übungen</div>
       <div><b>${st}</b> ${st === 1 ? 'Tag' : 'Tage'} in Folge gelernt</div>
      </div>
     </div>
@@ -169,9 +181,9 @@ function renderHome() {
      <h3>Kapitel</h3>
      ${T.map(t => { const s = stats(t.id); return `<div class="chap">
        <a href="#thema-${t.id}">${t.nr}. ${esc(t.name)}</a>
-       <div class="bar" title="Karten ${pct(s.cardScore)} %, Klausur ${pct(s.examScore)} %"><i style="width:${pct(s.overall)}%;background:${t.color}"></i></div>
+       <div class="bar" title="Karten ${pct(s.cardScore)} %, Klausur ${pct(s.examScore)} %, Übungsblätter ${pct(s.exScore)} %${s.pfTot ? `, Beweis-Übungen ${pct(s.pfScore)} %` : ''}, Schnelltest ${pct(s.qScore)} %"><i style="width:${pct(s.overall)}%;background:${t.color}"></i></div>
        <span class="small">${pct(s.overall)} %</span></div>`; }).join('')}
-     <p class="small mute" style="margin:10px 0 0">Gewichtung: 40 % Karteikarten, 40 % Altklausur-Punkte, 10 % Übungsblätter, 10 % Schnelltest.</p>
+     <p class="small mute" style="margin:10px 0 0">Gewichtung: 35 % Karteikarten, 35 % Altklausur-Punkte, 15 % Übungsblatt-Punkte, 5 % Punkte der Beweis-Übungen, 10 % Schnelltest. Kapitel ohne Beweis-Übungen (Approximation, Sortieren) verteilen diese 5 % auf die anderen Bereiche.</p>
     </div>
    </div>
    <div class="grid">
@@ -410,6 +422,8 @@ function renderTopic(id) {
     <div class="box"><h3>Dein Stand</h3>
      <div class="small">Karteikarten</div><div class="bar"><i style="width:${pct(s.cardScore)}%;background:${t.color}"></i></div>
      <div class="small" style="margin-top:8px">Klausurpunkte (${Math.round(s.ptsGot)} / ${s.ptsTot})</div><div class="bar"><i style="width:${pct(s.examScore)}%;background:var(--ok)"></i></div>
+     <div class="small" style="margin-top:8px">Übungsblätter (${fmtP(Math.round(s.exGot * 2) / 2)} / ${fmtP(s.exTot)} P.)</div><div class="bar"><i style="width:${pct(s.exScore)}%;background:var(--mid)"></i></div>
+     ${s.pfTot ? `<div class="small" style="margin-top:8px">Beweis-Übungen (${fmtP(Math.round(s.pfGot * 2) / 2)} / ${fmtP(s.pfTot)} P.)</div><div class="bar"><i style="width:${pct(s.pfScore)}%;background:var(--mid)"></i></div>` : ''}
      <div class="small" style="margin-top:8px">Schnelltest</div><div class="bar"><i style="width:${pct(s.qScore)}%;background:var(--blue)"></i></div>
     </div>
     <div class="box"><h3>Typische Fehler</h3><ul>${t.pitfalls.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>

@@ -416,8 +416,11 @@ function renderTopic(id) {
    </div>
   </div>
   ${defsHtml(id)}
-  <h2 style="margin-top:30px">Kochrezepte</h2>
-  <div class="grid g2">${t.recipes.map(r => `<div class="box recipe"><h3>${esc(r.title)}</h3><ol>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('')}</div>`;
+  <h2 style="margin-top:30px">Kochrezepte für Aufgabentypen</h2>
+  <div class="grid g2">${t.recipes.map(r => `<div class="box recipe"><h3>${esc(r.title)}</h3><ol>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('')}</div>
+  ${(window.PROOF_RECIPES || {})[id] ? `<h2 style="margin-top:30px">Kochrezepte für die wichtigen Beweise</h2>
+  <p class="mute small">Der Beweis als Abfolge von Handgriffen. Die ausführlichen Beweise aus dem Skript stehen im Reiter <a href="#beweise-${id}">Beweise</a>.</p>
+  <div class="grid g2">${window.PROOF_RECIPES[id].map(r => `<div class="box recipe"><div class="small mute">${esc(r.ref)}</div><h3 style="margin-top:2px">${esc(r.title)}</h3><ol>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('')}</div>` : ''}`;
 }
 
 // Definitionen des Kapitels (Vorlesungsskript + Ergänzungen aus Wegener)

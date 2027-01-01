@@ -790,14 +790,24 @@ Alle Texte auf Deutsch, je höchstens 25 Wörter.`;
   }));
 }
 
+// Vorlagen für die Zeichenfläche: zu Graph-Abbildungen gibt es eine Version nur mit den Knoten (img/nodes/…)
+const NODE_TPL = new Set(['k25a_fluss','k25a_graph','k25b_fluss','k25b_graph','k26a_fluss','k26a_graph','k26b_fluss','k26b_graph','o2122_fluss','o2122n_fluss','o2223_fluss','o2223_graph','o2223n_fluss','o2223n_graph','o2324_fluss','o2324n_fluss','u_ek','u_fluss10','u_fluss13','u_fluss6','u_petersen']);
+const nodesOf = src => { const m = /^img\/([\w-]+)\.png$/.exec(src || ''); return m && NODE_TPL.has(m[1]) ? 'img/nodes/' + m[1] + '.png' : ''; };
+// d.bg: 0/false = leer, 1/true = ganze Abbildung, 2 = nur Knoten
+const bgMode = (d, src) => { const m = d.bg === true ? 1 : d.bg === false ? 0 : (d.bg || 0); return m === 2 && !nodesOf(src) ? 1 : m; };
+const bgFile = (d, src) => { const m = bgMode(d, src); return !src ? '' : m === 2 ? nodesOf(src) : m === 1 ? src : ''; };
+// Stiftmodus (Tablet): nur der Stift zeichnet, der Finger scrollt. Wird beim ersten Stiftkontakt automatisch eingeschaltet.
+const LSP = 'algo2-pen';
+let penOnly = localStorage.getItem(LSP) === '1';
 // Zeichnung als PNG (für die Korrektur durch Claude)
 async function drawingBlob(key, bgSrc) {
   const d = DRW[key]; if (!d || !d.s.length) return null;
   const W = 1000, H = Math.round(W * (d.a || 0.62));
   const out = document.createElement('canvas'); out.width = W; out.height = H;
   const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, W, H);
-  if (d.bg && bgSrc) {
-    const im = new Image(); im.src = bgSrc;
+  const bf = bgFile(d, bgSrc);
+  if (bf) {
+    const im = new Image(); im.src = bf;
     await new Promise(r => { im.onload = r; im.onerror = r; if (im.complete) r(); });
     if (im.naturalWidth) o.drawImage(im, 0, 0, W, H);
   }
@@ -847,7 +857,7 @@ async function loadDrw(key) {
     if (!snap.exists) return false;
     const r = snap.data();
     if ((r.ts || 0) > ((DRW[key] && DRW[key].ts) || 0)) {
-      DRW[key] = {ts: r.ts, a: r.a || 0.62, bg: !!r.bg, s: JSON.parse(r.s || '[]')};
+      DRW[key] = {ts: r.ts, a: r.a || 0.62, bg: r.bg === true ? 1 : (r.bg || 0), s: JSON.parse(r.s || '[]')};
       try { localStorage.setItem(LSD, JSON.stringify(DRW)); } catch (e) {}
       return true;
     }
@@ -858,7 +868,7 @@ async function loadDrw(key) {
 const INKS = [['#10131a', 'Schwarz'], ['#c1121f', 'Rot'], ['#0b4f8a', 'Blau'], ['#2a7a3b', 'Grün']];
 const WIDTHS = [[2, 'Dünn'], [4, 'Mittel'], [9, 'Dick']];
 function sketch(box, key, bgSrc, onChange) {
-  if (!DRW[key]) DRW[key] = {ts: 0, a: 0.62, bg: !!bgSrc, s: []};
+  if (!DRW[key]) DRW[key] = {ts: 0, a: 0.62, bg: nodesOf(bgSrc) ? 2 : bgSrc ? 1 : 0, s: []};
   let d = DRW[key];
   let ink = INKS[0][0], wid = 4, erase = false;
   const redo = [];
@@ -867,18 +877,25 @@ function sketch(box, key, bgSrc, onChange) {
      <button data-t="erase" aria-pressed="false">Radierer</button>
      <select aria-label="Strichstärke">${WIDTHS.map(([w, n]) => `<option value="${w}" ${w === 4 ? 'selected' : ''}>${n}</option>`).join('')}</select>
      <button data-t="undo">Rückgängig</button><button data-t="redo">Wiederholen</button><button data-t="clear">Leeren</button>
-     ${bgSrc ? `<label class="small"><input type="checkbox" data-t="bg" ${d.bg ? 'checked' : ''}> Abbildung als Vorlage</label>` : ''}
+     ${bgSrc ? `<label class="small">Vorlage <select data-t="bg" aria-label="Vorlage">${nodesOf(bgSrc) ? `<option value="2" ${bgMode(d, bgSrc) === 2 ? 'selected' : ''}>Nur Knoten</option>` : ''}<option value="1" ${bgMode(d, bgSrc) === 1 ? 'selected' : ''}>Ganze Abbildung</option><option value="0" ${bgMode(d, bgSrc) === 0 ? 'selected' : ''}>Leer</option></select></label>` : ''}
+     <button data-t="pen" aria-pressed="${penOnly}" title="Auf dem Tablet: Stift zeichnet, Finger scrollt">✎ Nur Stift</button>
     </div>
     <div class="stage"><img alt="" hidden><canvas aria-label="Zeichenfläche: mit Maus, Finger oder Stift zeichnen"></canvas></div>
-    <p class="small mute" style="margin:6px 0 0">Tipp: Mit „Abbildung als Vorlage“ zeichnest du direkt in die Klausurabbildung, z.B. Restnetzwerk, Schnitt oder Matching.</p>`;
+    <p class="small mute pentip" style="margin:6px 0 0"></p>`;
   const stage = box.querySelector('.stage'), img = stage.querySelector('img'), cv = stage.querySelector('canvas');
   const ctx = cv.getContext('2d');
   let W = 0, H = 0;
+  const tip = box.querySelector('.pentip');
+  function setTip() {
+    tip.textContent = (bgSrc ? (nodesOf(bgSrc) ? 'Die Knoten sind schon eingezeichnet: Kanten, Flüsse, Schnitt oder Matching direkt dazuzeichnen. ' : 'Mit „Ganze Abbildung“ zeichnest du direkt in die Abbildung. ') : '')
+      + (penOnly ? 'Stiftmodus an: Nur der Stift zeichnet, mit dem Finger scrollst du.' : 'Auf dem Tablet: „Nur Stift“ einschalten, dann zeichnet nur der Stift, nicht der Finger oder die Hand.');
+  }
+  setTip();
   function fit() {
     const w = stage.clientWidth; if (!w) return;
-    const showBg = bgSrc && d.bg;
-    img.hidden = !showBg;
-    if (showBg) { img.src = bgSrc; if (img.naturalWidth) d.a = img.naturalHeight / img.naturalWidth; }
+    const bf = bgFile(d, bgSrc);
+    img.hidden = !bf;
+    if (bf) { if (img.getAttribute('src') !== bf) img.src = bf; if (img.naturalWidth) d.a = img.naturalHeight / img.naturalWidth; }
     else d.a = 0.62;
     const h = Math.round(w * d.a);
     stage.style.height = h + 'px';
@@ -889,7 +906,7 @@ function sketch(box, key, bgSrc, onChange) {
     ctx.setTransform(r, 0, 0, r, 0, 0);
     paint();
   }
-  img.addEventListener('load', () => { if (d.bg) fit(); });
+  img.addEventListener('load', () => { if (bgFile(d, bgSrc)) fit(); });
   function stroke(st) {
     const pt = st.p; if (pt.length < 2) return;
     const f = W / 2000;
@@ -907,15 +924,27 @@ function sketch(box, key, bgSrc, onChange) {
   function commit() { d.ts = Date.now(); saveDrw(key); onChange && onChange(); }
   let cur = null;
   const pos = e => { const b = cv.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / W * 2000), Math.round((e.clientY - b.top) / W * 2000)]; };
+  let pan = null;
   cv.addEventListener('pointerdown', e => {
     if (e.button && e.button !== 0) return;
-    cv.setPointerCapture(e.pointerId);
-    cur = {c: ink, w: wid, e: erase ? 1 : 0, p: pos(e)};
+    if (e.pointerType === 'pen' && !penOnly && localStorage.getItem(LSP) === null) {
+      penOnly = true; localStorage.setItem(LSP, '1');
+      document.querySelectorAll('[data-t=pen]').forEach(b => b.setAttribute('aria-pressed', 'true')); setTip();
+    }
+    if (e.pointerType === 'touch' && (penOnly || cur)) {
+      // Finger/Handballen zeichnet nicht: im Stiftmodus scrollt der Finger die Seite
+      if (!cur && !pan) { pan = {id: e.pointerId, y: e.clientY, x: e.clientX}; try { cv.setPointerCapture(e.pointerId); } catch (_) {} }
+      e.preventDefault(); return;
+    }
+    if (cur) return;
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    cur = {c: ink, w: wid, e: erase ? 1 : 0, p: pos(e), id: e.pointerId};
     d.s.push(cur); redo.length = 0; stroke(cur);
     e.preventDefault();
   });
   cv.addEventListener('pointermove', e => {
-    if (!cur) return;
+    if (pan && e.pointerId === pan.id) { window.scrollBy(pan.x - e.clientX, pan.y - e.clientY); pan.x = e.clientX; pan.y = e.clientY; return; }
+    if (!cur || e.pointerId !== cur.id) return;
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ev of (evs.length ? evs : [e])) {
       const [x, y] = pos(ev), n = cur.p.length;
@@ -924,24 +953,28 @@ function sketch(box, key, bgSrc, onChange) {
     }
     paint();
   });
-  const end = () => { if (cur) { cur = null; commit(); } };
+  const end = e => {
+    if (pan && e.pointerId === pan.id) { pan = null; return; }
+    if (cur && e.pointerId === cur.id) { delete cur.id; cur = null; commit(); }
+  };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   box.querySelectorAll('.sw').forEach(b => b.addEventListener('click', () => {
     ink = b.dataset.c; erase = false;
     box.querySelectorAll('.sw,[data-t=erase]').forEach(x => x.setAttribute('aria-pressed', x === b));
   }));
   box.querySelector('select').addEventListener('change', e => { wid = +e.target.value; });
-  box.querySelectorAll('[data-t]').forEach(b => b.addEventListener(b.tagName === 'INPUT' ? 'change' : 'click', () => {
+  box.querySelectorAll('[data-t]').forEach(b => b.addEventListener(b.tagName === 'SELECT' ? 'change' : 'click', () => {
     const t = b.dataset.t;
     if (t === 'erase') { erase = true; box.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); }
     else if (t === 'undo') { if (d.s.length) { redo.push(d.s.pop()); paint(); commit(); } }
     else if (t === 'redo') { if (redo.length) { d.s.push(redo.pop()); paint(); commit(); } }
     else if (t === 'clear') { if (d.s.length && confirm('Zeichnung wirklich leeren?')) { redo.length = 0; d.s = []; paint(); commit(); } }
-    else if (t === 'bg') { d.bg = b.checked; fit(); commit(); }
+    else if (t === 'bg') { d.bg = +b.value; fit(); commit(); }
+    else if (t === 'pen') { penOnly = !penOnly; localStorage.setItem(LSP, penOnly ? '1' : '0'); document.querySelectorAll('[data-t=pen]').forEach(x => x.setAttribute('aria-pressed', String(penOnly))); setTip(); }
   }));
   if (window.ResizeObserver) { let lw = 0; new ResizeObserver(() => { if (stage.clientWidth !== lw) { lw = stage.clientWidth; fit(); } }).observe(stage); }
   requestAnimationFrame(fit);
-  loadDrw(key).then(ch => { if (ch) { d = DRW[key]; const cb = box.querySelector('[data-t=bg]'); if (cb) cb.checked = d.bg; fit(); onChange && onChange(); } });
+  loadDrw(key).then(ch => { if (ch) { d = DRW[key]; const cb = box.querySelector('[data-t=bg]'); if (cb) cb.value = String(bgMode(d, bgSrc)); fit(); onChange && onChange(); } });
   return {fit};
 }
 function updateExamHeader(e) {

@@ -78,7 +78,7 @@ window.EXERCISES = [
    "f(x) = w⁺, falls x ∈ L₁, sonst w⁻. Entscheide dazu x ∈ L₁ mit dem Polynomialzeit-Algorithmus für L₁ und gib ein Wort konstanter Länge aus ⇒ f polynomiell.",
    "x ∈ L₁ ⇔ f(x) = w⁺ ⇔ f(x) ∈ L₂."],
   answer:"Fester Ja-Repräsentant w⁺ und Nein-Repräsentant w⁻."},
- {id:"u4-5",title:"4.5 Petersen-Graph",topic:"k1",q:"Zeigen Sie: a) χ(G_P) = 3, b) ω(G_P) = 2, c) G_P hat keinen Hamiltonkreis. (Außen A₁…A₅, innen B₁…B₅, Speichen AᵢBᵢ, Bᵢ adjazent zu B_{i±2}.)",
+ {id:"u4-5",img:"img/u_petersen.png",title:"4.5 Petersen-Graph",topic:"k1",q:"Zeigen Sie: a) χ(G_P) = 3, b) ω(G_P) = 2, c) G_P hat keinen Hamiltonkreis. (Außen A₁…A₅, innen B₁…B₅, Speichen AᵢBᵢ, Bᵢ adjazent zu B_{i±2}.)",
   steps:["a) ≤ 3: eine 3-Färbung angeben, z.B. A₁, A₃ rot; A₂, A₄ blau; A₅ grün; dann B-Knoten passend (B₁ blau, B₂ rot, B₃ blau, B₄ grün, B₅ rot). ≥ 3: Der Außenkreis A₁…A₅ hat ungerade Länge 5 ⇒ nicht 2-färbbar.",
    "b) ≥ 2: Es gibt Kanten. ≤ 2: Eine 3-Clique wäre ein Dreieck, G_P hat aber Taillenweite 5 (keine Kreise der Länge 3 oder 4).",
    "c) Angenommen C ist ein Hamiltonkreis. Er wechselt nur über Speichen zwischen außen und innen und kehrt zum Start zurück ⇒ er nutzt eine gerade Anzahl von Speichen, und zwar 2 oder 4 (0 geht nicht, sonst würde er eine Seite nie erreichen).",
@@ -170,7 +170,7 @@ window.EXERCISES = [
   answer:"Ja, per Dovetailing über Zerlegungen und Schrittzahlen.",pitfall:"Nicht eine Zerlegung nach der anderen komplett simulieren – M₁ könnte auf einem falschen u nie halten."}
 ]},
 {sheet:8,items:[
- {id:"u8-1",title:"8.1 Maximaler Fluss",topic:"k3",q:"Flussnetzwerk vom Blatt (Knoten oben a, Mitte links b, unten links c, rechts oben d, rechts unten e). a) Residualnetzwerk G_f und augmentierender Pfad. b) Maximaler Fluss mit Begründung.",
+ {id:"u8-1",img:"img/u_fluss6.png",title:"8.1 Maximaler Fluss",topic:"k3",q:"Flussnetzwerk aus der Abbildung (Knoten oben a, Mitte links b, unten links c, rechts oben d, rechts unten e). a) Residualnetzwerk G_f und augmentierender Pfad. b) Maximaler Fluss mit Begründung.",
   steps:["Kanten f/c: s→a 2/8, a→d 2/2, s→b 1/5, b→d 1/3, s→c 1/3, c→b 0/2, c→d 0/1, c→e 1/1, d→e 1/1, d→t 2/4, e→t 2/7. Aktueller Wert |f| = 4.",
    "a) G_f: für jede Kante (u,v) Vorwärtskante mit Rest c − f, Rückkante (v,u) mit f: s→a 6 / a→s 2; d→a 2; s→b 4 / b→s 1; b→d 2 / d→b 1; s→c 2 / c→s 1; c→b 2; c→d 1; e→c 1; e→d 1; d→t 2 / t→d 2; e→t 5 / t→e 2 (Kanten mit Rest 0 weggelassen).",
    "Augmentierender Pfad z.B. s → b → d → t mit ε = min(4, 2, 2) = 2. Neuer Fluss: s→b 3/5, b→d 3/3, d→t 4/4, Wert 6.",
@@ -182,7 +182,7 @@ window.EXERCISES = [
    "Wählt der Algorithmus zuerst s→v→w→t, sind s→v, v→w und w→t voll. Vorwärts übrig: s→w und v→t – aber kein s-t-Pfad mehr (w→t ist voll, v ist nicht erreichbar).",
    "Der modifizierte Algorithmus stoppt also mit Wert 1. Erst die Rückwärtskante w→v ermöglicht s→w→v→t und damit Wert 2."],
   answer:"Widerlegt: Gegenbeispiel mit Diagonale v→w."},
- {id:"u8-3",title:"8.3 Edmonds-Karp",topic:"k3",q:"Netzwerk: s→A 12, s→B 4, A→B 5, A→C 7, B→C 3, B→t 4, C→t 10. Edmonds-Karp: Pfad und Flusswert pro Runde.",
+ {id:"u8-3",img:"img/u_ek.png",title:"8.3 Edmonds-Karp",topic:"k3",q:"Netzwerk: s→A 12, s→B 4, A→B 5, A→C 7, B→C 3, B→t 4, C→t 10. Edmonds-Karp: Pfad und Flusswert pro Runde.",
   steps:["Edmonds-Karp wählt immer einen kürzesten augmentierenden Pfad (BFS im Residualgraphen).",
    "Runde 1: s→B→t (Länge 2), ε = min(4, 4) = 4 ⇒ f₁ = 4.",
    "Runde 2: s→A→C→t (Länge 3), ε = min(12, 7, 10) = 7 ⇒ f₂ = 11.",

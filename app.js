@@ -569,7 +569,7 @@ function partEl(key, p, task, exam, kind) {
       else if (a === 'next') shown++;
       else if (a === 'all') shown = steps.length;
       else if (a === 'hide') shown = 0;
-      else if (a === 'tutor') { openTutor(tbox, p, task, exam); return; }
+      else if (a === 'tutor') { openTutor(tbox, p, task, exam, key); return; }
       draw();
     }));
     sol.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
@@ -690,6 +690,7 @@ function solvePanel(box, key, p, task, exam, ctx) {
       arr.forEach(x => { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); });
       d.append(h, ul);
     };
+    if (g.sk) { const sp = document.createElement('p'); sp.className = 'small' + (g.skx ? ' pitline' : ''); sp.style.margin = '8px 0 0'; sp.innerHTML = '<b>Skizze:</b> '; sp.append(document.createTextNode(g.sk)); d.appendChild(sp); }
     list(g.r, 'good', 'Richtig');
     list(g.f, 'miss', 'Fehlt oder falsch');
     if (g.t) { const tp = document.createElement('p'); tp.className = 'small'; tp.style.margin = '8px 0 0'; tp.textContent = 'Tipp: ' + g.t; d.appendChild(tp); }
@@ -735,9 +736,10 @@ function solvePanel(box, key, p, task, exam, ctx) {
     }
     if (ctx.kind === 'exam' && timerEnd) { gbox.innerHTML = `<p class="small mute">Während der Klausursimulation wird nicht korrigiert. Beende die Simulation und gib dann ab – deine Lösung bleibt gespeichert.</p>`; return; }
     if (!sample) { selfForm('Claude ist hier nicht verfügbar – bewerte deine Lösung selbst.'); return; }
-    let images;
-    if (hasSk && sampleImgs) { try { const b = await drawingBlob(key, bg); if (b) images = [b]; } catch (e) {} }
-    gbox.innerHTML = `<p class="small mute">Claude korrigiert deine Lösung … (das kann bis zu einer Minute dauern)</p>`;
+    const sk = hasSk ? await sketchImages(key, bg) : null;
+    if (hasSk && !sk && !text) { selfForm('Deine Skizze kann Claude hier nicht ansehen (Bilder werden in dieser Ansicht nicht unterstützt). Vergleiche sie mit der Musterlösung und bewerte dich selbst.'); return; }
+    const images = sk && sk.images;
+    gbox.innerHTML = `<p class="small mute">Claude korrigiert deine Lösung${images ? ' samt Skizze' : ''} … (das kann bis zu einer Minute dauern)</p>`;
     sub.disabled = true;
     const prompt = `Du bist Korrektor:in für die Klausur „Algorithmen und Datenstrukturen 2“ (Goethe-Universität Frankfurt).
 ${exam ? 'Klausur: ' + exam.title + ', Aufgabe ' + task.id + ' (' + task.title + ')' : 'Übungsaufgabe: ' + (p.title || '')}
@@ -749,18 +751,19 @@ Ergebnis der Musterlösung: ${p.answer || ''}
 
 Lösung der/des Studierenden (Text):
 ${text || '(kein Text)'}
-${images ? '\nZusätzlich ist die Skizze der/des Studierenden als Bild angehängt (ggf. auf die Abbildung der Aufgabe gezeichnet). Bewerte sie mit.' : hasSk ? '\n(Es gibt eine Skizze, die hier nicht übermittelt werden konnte – bewerte nur den Text.)' : ''}
+${images ? '\n' + sk.note : hasSk ? '\n(Es gibt eine Skizze, die hier nicht übermittelt werden konnte – bewerte nur den Text.)' : ''}
 
 Bewerte fair wie in einer echten Klausurkorrektur: Teilpunkte in 0,5er-Schritten für richtige Teilschritte; ein anderer, korrekter Lösungsweg zählt voll; reine Ergebnisse ohne verlangte Begründung bekommen nur Teilpunkte; Fehler in der Musterlösung nicht zu Lasten der/des Studierenden.
 Antworte nur mit JSON:
-{"punkte": Zahl zwischen 0 und ${maxP}, "richtig": ["kurze Punkte, was stimmt"], "fehler": ["kurze Punkte, was fehlt oder falsch ist"], "tipp": "ein konkreter Satz, wie man es verbessert"}
-Alle Texte auf Deutsch, je höchstens 25 Wörter.`;
+{"punkte": Zahl zwischen 0 und ${maxP}, "richtig": ["kurze Punkte, was stimmt"], "fehler": ["kurze Punkte, was fehlt oder falsch ist"], ${images ? '"skizze": "1–2 Sätze: was du in der Skizze erkennst und ob es stimmt (z.B. welche Kanten, Werte, Schnitt, Matching, Färbung)", ' : ''}"tipp": "ein konkreter Satz, wie man es verbessert"}
+Alle Texte auf Deutsch, je höchstens 25 Wörter${images ? ' (skizze höchstens 45)' : ''}.`;
     try {
-      const r = await sample.json(prompt, images ? {images, cache: false} : {cache: false});
+      const r = await sample.json(prompt, images ? {images, cache: false, modelTier: 'complex'} : {cache: false});
       const pts = Number(r && r.punkte);
       if (!isFinite(pts)) throw {code: 'invalid_json'};
       const cut = a => Array.isArray(a) ? a.slice(0, 6).map(x => String(x).slice(0, 300)) : [];
-      setGrade(pts, {by: 'claude', r: cut(r.richtig), f: cut(r.fehler), t: String(r.tipp || '').slice(0, 400)});
+      setGrade(pts, Object.assign({by: 'claude', r: cut(r.richtig), f: cut(r.fehler), t: String(r.tipp || '').slice(0, 400)},
+        images ? {sk: String(r.skizze || '').slice(0, 500) || 'Skizze wurde mitbewertet.'} : hasSk ? {sk: 'Die Skizze konnte nicht mitgeschickt werden – bewertet wurde nur dein Text.', skx: 1} : {}));
     } catch (e) {
       selfForm(e?.code === 'rate_limited' ? 'Gerade zu viele Anfragen an Claude – bewerte dich selbst oder versuch es später erneut.'
         : e?.code === 'not_granted' ? 'Claude wurde für diese App nicht erlaubt – bewerte dich selbst.'
@@ -799,6 +802,22 @@ const bgFile = (d, src) => { const m = bgMode(d, src); return !src ? '' : m === 
 // Stiftmodus (Tablet): nur der Stift zeichnet, der Finger scrollt. Wird beim ersten Stiftkontakt automatisch eingeschaltet.
 const LSP = 'algo2-pen';
 let penOnly = localStorage.getItem(LSP) === '1';
+// Bilder für die Korrektur: Skizze (auf der gewählten Vorlage) + ggf. Originalabbildung als Referenz
+async function sketchImages(key, bgSrc) {
+  if (!sample) return null;
+  if (!sampleImgs) { try { sampleImgs = !!(await sample.limits())?.images; } catch (e) {} }
+  if (!sampleImgs) return null;
+  let b = null; try { b = await drawingBlob(key, bgSrc); } catch (e) {}
+  if (!b) return null;
+  const images = [b], mode = bgMode(DRW[key], bgSrc);
+  let orig = null;
+  if (bgSrc && mode !== 1) { try { const r = await fetch(bgSrc); if (r.ok) orig = await r.blob(); } catch (e) {} }
+  if (orig) images.push(orig);
+  const on = mode === 2 ? 'auf eine Vorlage, die nur die Knoten der Aufgabenabbildung zeigt (Kanten und Beschriftungen hat die/der Studierende selbst gezeichnet)' : mode === 1 ? 'direkt in die Abbildung der Aufgabe (alles Schwarze/Gedruckte gehört zur Aufgabe, farbige und handschriftliche Striche sind von der/dem Studierenden)' : 'auf ein leeres Blatt';
+  const note = `Bild 1 ist die Skizze der/des Studierenden, gezeichnet ${on}.${orig ? ' Bild 2 ist die Originalabbildung der Aufgabe zum Vergleich (Kanten, Kapazitäten, Flüsse).' : ''}
+Lies die Skizze genau (Handschrift, Pfeile, Zahlen, Farben) und bewerte sie ausdrücklich mit: Stimmt sie mit der Musterlösung überein (z.B. Residualkanten und -kapazitäten, Schnitt, augmentierende Pfade, Matching, Färbung)? Eine korrekte Skizze zählt wie ein korrekter Text; Unleserliches nicht als falsch werten, sondern im Feld „skizze“ erwähnen.`;
+  return {images, note};
+}
 // Zeichnung als PNG (für die Korrektur durch Claude)
 async function drawingBlob(key, bgSrc) {
   const d = DRW[key]; if (!d || !d.s.length) return null;
@@ -1004,11 +1023,11 @@ Ergebnis: ${p.answer || ''}`;
     ? `${ctx}\n\nLösungsversuch der/des Studierenden:\n${user || '(leer)'}\n\nBewerte den Versuch auf Deutsch wie eine faire Korrektur: Was ist richtig, was fehlt oder ist falsch, wie viele der ${p.pts || '?'} Punkte wären realistisch? Erkläre knapp und konkret, ohne Markdown-Überschriften.`
     : `${ctx}\n\nFrage/Unklarheit: ${user || 'Bitte erkläre die Lösungsidee anschaulich, mit einer Intuition und einem kleinen Beispiel.'}\n\nAntworte auf Deutsch, verständlich für Studierende im 3. Semester, ohne Markdown-Überschriften, höchstens 200 Wörter.`;
 }
-function openTutor(box, p, task, exam) {
+function openTutor(box, p, task, exam, key) {
   if (box.firstChild) { box.innerHTML = ''; return; }
   const id = 'tu-' + Math.random().toString(36).slice(2);
   box.innerHTML = `<div class="tutor">
-   <label class="small" for="${id}">Dein Lösungsversuch oder deine Frage</label>
+   <label class="small" for="${id}">Dein Lösungsversuch oder deine Frage${key ? ' <span class="mute">(eine Skizze aus der Zeichenfläche wird beim Prüfen mit angesehen)</span>' : ''}</label>
    <textarea id="${id}" placeholder="z.B. meine Reduktion: … – stimmt das? Oder: Warum braucht man hier die Rückwärtskante?"></textarea>
    <div class="row" style="margin-top:8px"><button class="pri" data-k="check">Versuch prüfen lassen</button><button data-k="explain">Anders erklären</button></div>
    <div class="out small"></div></div>`;
@@ -1018,7 +1037,11 @@ function openTutor(box, p, task, exam) {
     out.textContent = 'Claude denkt nach …';
     box.querySelectorAll('button').forEach(x => x.disabled = true);
     try {
-      await sample(tutorPrompt(b.dataset.k, p, task, exam, ta.value.trim()), {onText: ({text}) => { out.textContent = text; }});
+      const bg = p.img || (task && (task.img || (task.parts || []).map(x => x.img).find(Boolean))) || '';
+      const sk = key && b.dataset.k === 'check' && DRW[key] && DRW[key].s.length ? await sketchImages(key, bg) : null;
+      let pr = tutorPrompt(b.dataset.k, p, task, exam, ta.value.trim() || (sk ? '(nur Skizze, siehe Bild)' : ''));
+      if (sk) pr += '\n\n' + sk.note + ' Beschreibe kurz, was in der Skizze stimmt und was nicht.';
+      await sample(pr, Object.assign({onText: ({text}) => { out.textContent = text; }}, sk ? {images: sk.images, modelTier: 'complex'} : {}));
     } catch (err) {
       out.textContent = err?.code === 'rate_limited' ? 'Gerade zu viele Anfragen – bitte kurz warten.' : 'Claude ist hier gerade nicht verfügbar.';
     }

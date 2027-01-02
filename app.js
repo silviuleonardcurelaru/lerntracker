@@ -794,7 +794,7 @@ Alle Texte auf Deutsch, je höchstens 25 Wörter${images ? ' (skizze höchstens 
 }
 
 // Vorlagen für die Zeichenfläche: zu Graph-Abbildungen gibt es eine Version nur mit den Knoten (img/nodes/…)
-const NODE_TPL = new Set(['u_orgadget','u_3col','k25a_fluss','k25a_graph','k25b_fluss','k25b_graph','k26a_fluss','k26a_graph','k26b_fluss','k26b_graph','o2122_fluss','o2122n_fluss','o2223_fluss','o2223_graph','o2223n_fluss','o2223n_graph','o2324_fluss','o2324n_fluss','u_ek','u_fluss10','u_fluss13','u_fluss6','u_petersen']);
+const NODE_TPL = new Set(['u_gadgets','u_petersen_ab','u_orgadget','u_3col','k25a_fluss','k25a_graph','k25b_fluss','k25b_graph','k26a_fluss','k26a_graph','k26b_fluss','k26b_graph','o2122_fluss','o2122n_fluss','o2223_fluss','o2223_graph','o2223n_fluss','o2223n_graph','o2324_fluss','o2324n_fluss','u_ek','u_fluss10','u_fluss13','u_fluss6','u_petersen']);
 const nodesOf = src => { const m = /^img\/([\w-]+)\.png$/.exec(src || ''); return m && NODE_TPL.has(m[1]) ? 'img/nodes/' + m[1] + '.png' : ''; };
 // d.bg: 0/false = leer, 1/true = ganze Abbildung, 2 = nur Knoten
 const bgMode = (d, src) => { const m = d.bg === true ? 1 : d.bg === false ? 0 : (d.bg || 0); return m === 2 && !nodesOf(src) ? 1 : m; };

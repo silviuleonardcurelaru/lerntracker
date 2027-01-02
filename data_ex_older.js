@@ -299,6 +299,12 @@ window.EXERCISES_2425 = [
 ];
 }
 
+// ---------- Abbildungen aus den Original-Blättern ----------
+(() => {
+  const IMG = {'v12-1': 'img/u_petersen_ab.png', 'w10-5': 'img/u_lp105.png'};
+  [window.EXERCISES_2526, window.EXERCISES_2425].forEach(a => a.forEach(s => s.items.forEach(it => { if (IMG[it.id]) it.img = IMG[it.id]; })));
+})();
+
 // ---------- Wiederholungen ausblenden ----------
 // Aufgaben, die in einem neueren Semester (fast) gleich wiederkommen, werden hier ausgeblendet:
 // 2025/26 zeigt nur, was nicht in 2026/27 vorkommt; 2024/25 nur, was weder 2026/27 noch 2025/26 enthält.

@@ -192,29 +192,6 @@ const P = {}; window.EXERCISES_2526.forEach(s => s.items.forEach(it => P[it.id] 
 const R = (src, id, title, extra) => Object.assign({}, P[src], {id, title}, extra || {});
 
 window.EXERCISES_2425 = [
-{sheet:0,items:[
- X("w0-1","0.1 Asymptotische Notation","k6","a) Σ_{i=1}^{n−1}(n−i) = Θ(n²)? b) f(n+1) = Θ(f(n)) für jedes f? c) Ordne f₁ = n^{3/5}, f₂ = Σ 1/i, f₃ = n log₂ n.",
-  ["a) Σ (n−i) = Σ_{j=1}^{n−1} j = n(n−1)/2. Obere Schranke: ≤ n²/2 (c = ½). Untere: für n ≥ 2 ist n−1 ≥ n/2 ⇒ ≥ n²/4. Also Θ(n²).",
-   "b) Falsch. Gegenbeispiel f(n) = n!: f(n+1)/f(n) = n+1 → ∞, also f(n+1) ≠ O(f(n)). (Auch f(n) = 2^{n²}.)",
-   "c) f₂ = H_n = Θ(log n) wächst am langsamsten, dann f₁ = n^{0,6}, dann f₃ = n log n."],
-  "a) wahr; b) falsch (n!); c) f₂ < f₁ < f₃."),
- X("w0-2","0.2 Rekursionsgleichungen","k6","a) T(n) = 27T(n/3) + 8^{log₂(n^{1/3})}. b) T(n) = 3T(n−3) + 2, T(0) = 0.",
-  ["a) 8^{log₂ n^{1/3}} = (2³)^{(1/3)log₂ n} = 2^{log₂ n} = n. Also T(n) = 27T(n/3) + n.","Master-Theorem: a = 27, b = 3, n^{log₃ 27} = n³ ≫ n ⇒ T(n) = Θ(n³).",
-   "b) Abwickeln: T(n) = 3^k T(n−3k) + 2(1 + 3 + … + 3^{k−1}) = 3^k T(n−3k) + 3^k − 1. Mit k = n/3: T(n) = 3^{n/3} − 1 = Θ(3^{n/3})."],
-  "a) Θ(n³); b) Θ(3^{n/3})."),
- X("w0-3","0.3 Doppelschleife","k6","Sum nach for i ≤ n, for j ≤ f(i): a) f = n, b) f = n−i, c) f = log i, d) f = √i.",
-  ["a) n·n = n².","b) Σ (n−i) = n(n−1)/2.","c) Σ log i = log(n!) = Θ(n log n).","d) Σ √i = Θ(n^{3/2}) (Integral ∫√x dx = ⅔ x^{3/2}; untere Hälfte i ≥ n/2 liefert ≥ (n/2)·√(n/2))."],
-  "n², n(n−1)/2, Θ(n log n), Θ(n^{3/2}).")
-]},
-{sheet:1,items:[
- X("w1-1","1.1 TM für aⁿbⁿ (n ≥ 1)","k2","Geben Sie eine TM an, die {aⁿbⁿ : n ≥ 1} erkennt.",
-  ["Idee: wiederholt das äußerste a und das äußerste b abhaken (Zick-Zack).","q₀: liest a ⇒ schreibe X, gehe rechts, q₁. Liest Y ⇒ q₃ (Prüfphase). Sonst (b, ␣) verwerfen.","q₁: laufe rechts über a und Y bis zum ersten b ⇒ schreibe Y, gehe links, q₂. Findet ␣ ⇒ verwerfen.","q₂: laufe links bis X, dann einen Schritt rechts, q₀.","q₃: laufe rechts über Y; ␣ ⇒ akzeptieren, a oder b ⇒ verwerfen.","ε wird in q₀ verworfen (␣). Laufzeit O(n²)."],
-  "Zick-Zack-Markierung mit X/Y."),
- X("w1-4","1.4 Reguläre Teilsprachen","k2","Wahr/falsch für jede Sprache L: a) L nicht regulär ⇒ ∞ viele nicht-reguläre Teilsprachen. b) L nicht regulär ⇒ ∞ viele reguläre Teilsprachen. c) ∞ viele Teilsprachen ⇒ L nicht regulär. d) ∞ viele reguläre Teilsprachen ⇒ L nicht regulär. e) alle endlichen Teilsprachen regulär ⇒ L regulär. f) alle unendlichen Teilsprachen regulär ⇒ L regulär.",
-  ["a) Wahr: L ist unendlich (endliche Sprachen sind regulär). Für jede endliche F ⊆ L ist L \\ F nicht regulär (sonst wäre L = (L\\F) ∪ F regulär). Unendlich viele F.",
-   "b) Wahr: L unendlich ⇒ unendlich viele endliche Teilmengen, alle regulär.","c) Falsch: Σ* ist regulär und hat unendlich viele Teilsprachen.","d) Falsch: ebenso Σ*.","e) Falsch: Die Voraussetzung gilt für <i>jede</i> Sprache (endliche Sprachen sind regulär), z. B. {aⁿbⁿ}.","f) Wahr: Ist L unendlich, ist L selbst eine unendliche Teilsprache ⇒ regulär. Ist L endlich ⇒ regulär."],
-  "a, b, f wahr; c, d, e falsch.")
-]},
 {sheet:2,items:[
  R("v2-1","w2-1","2.1 Intuition zur Komplexität"), R("v2-2","w2-2","2.2 2-Coloring ∈ P"),
  X("w2-3","2.3 Kantenmaximal kreisfrei ⇒ Baum","k1","Kanten-maximal kreisfreies G ist ein Baum.",

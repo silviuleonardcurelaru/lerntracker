@@ -19,9 +19,9 @@ const LS = 'algo2-tracker-v1';
 const PARTS = [];
 EXAMS.forEach(e => e.tasks.forEach(t => t.parts.forEach(p => PARTS.push({key: `${e.id}/${t.id}/${p.id}`, exam: e, task: t, part: p, topic: t.topic, pts: p.pts}))));
 const EXSETS = [
-  {id: '2627', name: 'WiSe 2026/27', sheets: EXS, note: 'Blätter 2–9 mit allen Aufgaben: Die Lösungswege folgen den inoffiziellen Lösungsvorschlägen aus dem Tutorium (kein offizielles Material), Fehler darin sind korrigiert und unter „Achtung“ vermerkt. Blatt 10 (ausgewählte Aufgaben) ist selbst ausgearbeitet.'},
+  {id: '2627', name: 'WiSe 2026/27', sheets: EXS, note: 'Blätter 2–9 mit allen Aufgaben (Blatt 5 auch mit der Aufgabe 5.1 aus der alternativen Fassung): Die Lösungswege folgen den inoffiziellen Lösungsvorschlägen aus dem Tutorium (kein offizielles Material), Fehler darin sind korrigiert und unter „Achtung“ vermerkt. Blatt 10 (ausgewählte Aufgaben) ist selbst ausgearbeitet.'},
   {id: '2526', name: 'WiSe 2025/26', sheets: window.EXERCISES_2526 || [], note: 'Blätter 2–13, nur Aufgaben, die 2026/27 nicht vorkommen (Wiederholungen sind bei jedem Blatt genannt). Die Lösungen der Blätter 3–13 folgen den offiziellen Musterlösungen („Vorstellung“), Blatt 2 ist selbst ausgearbeitet.'},
-  {id: '2425', name: 'WiSe 2024/25', sheets: window.EXERCISES_2425 || [], note: 'Blätter 0–13, nur Aufgaben, die weder 2026/27 noch 2025/26 vorkommen (Wiederholungen sind bei jedem Blatt genannt). Es gibt keine offiziellen Lösungen, die Aufgaben sind selbst ausgearbeitet.'}
+  {id: '2425', name: 'WiSe 2024/25', sheets: window.EXERCISES_2425 || [], note: 'Blätter 2–13, nur Aufgaben, die weder 2026/27 noch 2025/26 vorkommen (Wiederholungen sind bei jedem Blatt genannt). Es gibt keine offiziellen Lösungen, die Aufgaben sind selbst ausgearbeitet.'}
 ];
 // Offizielle Punktzahlen der Übungsaufgaben (data_points.js)
 const EXP = window.EX_POINTS || {};
@@ -794,7 +794,7 @@ Alle Texte auf Deutsch, je höchstens 25 Wörter${images ? ' (skizze höchstens 
 }
 
 // Vorlagen für die Zeichenfläche: zu Graph-Abbildungen gibt es eine Version nur mit den Knoten (img/nodes/…)
-const NODE_TPL = new Set(['k25a_fluss','k25a_graph','k25b_fluss','k25b_graph','k26a_fluss','k26a_graph','k26b_fluss','k26b_graph','o2122_fluss','o2122n_fluss','o2223_fluss','o2223_graph','o2223n_fluss','o2223n_graph','o2324_fluss','o2324n_fluss','u_ek','u_fluss10','u_fluss13','u_fluss6','u_petersen']);
+const NODE_TPL = new Set(['u_orgadget','u_3col','k25a_fluss','k25a_graph','k25b_fluss','k25b_graph','k26a_fluss','k26a_graph','k26b_fluss','k26b_graph','o2122_fluss','o2122n_fluss','o2223_fluss','o2223_graph','o2223n_fluss','o2223n_graph','o2324_fluss','o2324n_fluss','u_ek','u_fluss10','u_fluss13','u_fluss6','u_petersen']);
 const nodesOf = src => { const m = /^img\/([\w-]+)\.png$/.exec(src || ''); return m && NODE_TPL.has(m[1]) ? 'img/nodes/' + m[1] + '.png' : ''; };
 // d.bg: 0/false = leer, 1/true = ganze Abbildung, 2 = nur Knoten
 const bgMode = (d, src) => { const m = d.bg === true ? 1 : d.bg === false ? 0 : (d.bg || 0); return m === 2 && !nodesOf(src) ? 1 : m; };

@@ -321,3 +321,28 @@ window.EXERCISES_2425 = [
 ]}
 ];
 }
+
+// ---------- Wiederholungen ausblenden ----------
+// Aufgaben, die in einem neueren Semester (fast) gleich wiederkommen, werden hier ausgeblendet:
+// 2025/26 zeigt nur, was nicht in 2026/27 vorkommt; 2024/25 nur, was weder 2026/27 noch 2025/26 enthält.
+// Wert = id der Aufgabe, die stattdessen gezeigt wird. Aufgaben mit einem wirklich neuen Teil bleiben drin.
+window.EX_DUPES = {
+ 'v2-3':'u2-3','v2-4':'u2-4','v3-1':'u3-3','v3-2':'u3-4','v3-3':'u4-2','v4-1':'u3-2','v4-2':'u4-5',
+ 'v5-1':'u2-2','v5-2':'u6-1','v5-3':'u6-2','v5-4':'u5-3','v5-5':'u6-3','v6-1':'u7-1','v6-2':'u7-2',
+ 'v6-3':'u6-4','v6-4':'u6-5','v7-1':'u7-4','v7-2':'u5-4','v7-4':'u7-3','v8-1':'u8-1','v8-2':'u9-1',
+ 'v8-3':'u8-2','v8-4':'u8-4','v9-1':'u8-3','v9-2':'u9-2','v9-3':'u9-3','v10-1':'u9-4','v10-2':'u10-3',
+ 'v11-2':'u10-2','v11-3':'u10-4',
+ 'w2-1':'v2-1','w2-2':'v2-2','w2-3':'u2-3','w2-4':'u2-4','w3-1':'u3-3','w3-2':'u3-4','w3-4':'u4-2',
+ 'w4-2':'u6-1','w4-3':'u5-3','w4-4':'u7-2','w5-1':'u6-4','w5-2':'u6-5','w5-3':'u4-5','w6-1':'u3-2',
+ 'w6-2':'u5-4','w6-4':'u8-1','w7-1':'u9-1','w7-2':'u8-2','w7-3':'u8-4','w8-1':'u8-3','w8-2':'v10-4',
+ 'w8-3':'v10-3','w8-4':'u9-3','w9-1':'u9-4','w9-2':'u9-2','w9-3':'u10-3','w10-1':'u7-4','w11-1':'v11-4',
+ 'w13-4':'v11-1','w13-6':'v13-2','w13-6c':'v13-3'
+};
+(() => {
+  const all = {};
+  [window.EXERCISES || [], window.EXERCISES_2526, window.EXERCISES_2425].forEach(a => a.forEach(s => s.items.forEach(it => all[it.id] = it)));
+  [window.EXERCISES_2526, window.EXERCISES_2425].forEach(a => a.forEach(s => {
+    s.hidden = s.items.filter(it => window.EX_DUPES[it.id]).map(it => ({id: it.id, title: it.title, to: window.EX_DUPES[it.id], toTitle: (all[window.EX_DUPES[it.id]] || {}).title || ''}));
+    s.items = s.items.filter(it => !window.EX_DUPES[it.id]);
+  }));
+})();

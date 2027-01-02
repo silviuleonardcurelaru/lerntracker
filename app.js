@@ -20,8 +20,8 @@ const PARTS = [];
 EXAMS.forEach(e => e.tasks.forEach(t => t.parts.forEach(p => PARTS.push({key: `${e.id}/${t.id}/${p.id}`, exam: e, task: t, part: p, topic: t.topic, pts: p.pts}))));
 const EXSETS = [
   {id: '2627', name: 'WiSe 2026/27', sheets: EXS, note: 'Blätter 2–9 mit allen Aufgaben: Die Lösungswege folgen den inoffiziellen Lösungsvorschlägen aus dem Tutorium (kein offizielles Material), Fehler darin sind korrigiert und unter „Achtung“ vermerkt. Blatt 10 (ausgewählte Aufgaben) ist selbst ausgearbeitet.'},
-  {id: '2526', name: 'WiSe 2025/26', sheets: window.EXERCISES_2526 || [], note: 'Blätter 2–13. Die Lösungen der Blätter 3–13 folgen den offiziellen Musterlösungen („Vorstellung“), Blatt 2 ist selbst ausgearbeitet.'},
-  {id: '2425', name: 'WiSe 2024/25', sheets: window.EXERCISES_2425 || [], note: 'Blätter 0–13. Es gibt keine offiziellen Lösungen: Aufgaben, die 2025/26 wiederkamen, übernehmen deren Musterlösung, alle anderen sind selbst ausgearbeitet.'}
+  {id: '2526', name: 'WiSe 2025/26', sheets: window.EXERCISES_2526 || [], note: 'Blätter 2–13, nur Aufgaben, die 2026/27 nicht vorkommen (Wiederholungen sind bei jedem Blatt genannt). Die Lösungen der Blätter 3–13 folgen den offiziellen Musterlösungen („Vorstellung“), Blatt 2 ist selbst ausgearbeitet.'},
+  {id: '2425', name: 'WiSe 2024/25', sheets: window.EXERCISES_2425 || [], note: 'Blätter 0–13, nur Aufgaben, die weder 2026/27 noch 2025/26 vorkommen (Wiederholungen sind bei jedem Blatt genannt). Es gibt keine offiziellen Lösungen, die Aufgaben sind selbst ausgearbeitet.'}
 ];
 // Offizielle Punktzahlen der Übungsaufgaben (data_points.js)
 const EXP = window.EX_POINTS || {};
@@ -1060,18 +1060,31 @@ function renderEx(setId) {
     const n = EXITEMS.filter(i => i.set === x.id), d = n.filter(i => S.ex[i.id] !== undefined).length;
     return `<a href="#uebungen-${x.id}" aria-current="${x === set}">${esc(x.name)} <small>${d}/${n.length}</small></a>`; }).join('')}</div>
   <p class="mute">${esc(set.note)} ${done} von ${items.length} bewertet · <b id="setpts"></b></p>
-  <div class="toc" style="margin:12px 0">${set.sheets.map(s => `<a href="#" data-j="b${s.sheet}"><button class="chip">Blatt ${s.sheet}</button></a>`).join('')}</div>
+  <div class="toc" style="margin:12px 0">${set.sheets.map(s => `<a href="#" data-j="b${s.sheet}"><button class="chip">Blatt ${s.sheet}${s.items.length ? '' : ' <small>(nur Wdh.)</small>'}</button></a>`).join('')}</div>
   <div id="ex"></div>`;
   const box = $('#ex');
   set.sheets.forEach(s => {
     const sec = document.createElement('section'); sec.id = 'b' + s.sheet; sec.style.marginTop = '26px';
-    sec.innerHTML = `<h2>Blatt ${s.sheet} <span class="small mute">${esc(set.name)} · <span class="shp" data-sheet="${esc(s.sheet)}"></span></span></h2>`;
+    sec.innerHTML = `<h2>Blatt ${s.sheet} <span class="small mute">${esc(set.name)} · ${s.items.length ? `<span class="shp" data-sheet="${esc(s.sheet)}"></span>` : 'nur Wiederholungen'}</span></h2>`;
     const files = ((window.SHEETFILES || {})[set.id] || {})[s.sheet];
     if (files) sec.appendChild(sheetViewer(files, s.sheet, set.name));
+    if (s.hidden && s.hidden.length) {
+      const semOf = id => EXSETS.find(x => x.id === (EXITEMS.find(i => i.id === id) || {}).set);
+      const hn = document.createElement('details'); hn.className = 'small dupes';
+      hn.innerHTML = `<summary>${s.items.length ? '' : 'Alle Aufgaben dieses Blatts kommen in einem neueren Semester wieder. '}${s.hidden.length} ${s.hidden.length === 1 ? 'Aufgabe ist' : 'Aufgaben sind'} als Wiederholung ausgeblendet</summary>
+        <ul>${s.hidden.map(h => { const it = EXITEMS.find(i => i.id === h.to), sm = semOf(h.to);
+          return `<li>${esc(h.title)} → ${it ? `<a href="#uebungen-${sm.id}" data-go="${esc(h.to)}">${esc(it.title)}</a> (${esc(sm.name)}, Blatt ${esc(it.sheet)})` : esc(h.toTitle)}</li>`; }).join('')}</ul>`;
+      sec.appendChild(hn);
+    }
     s.items.forEach(it => sec.appendChild(partEl(it.id, it, {id: it.title, title: it.title}, null, 'ex')));
     box.appendChild(sec);
   });
   view.querySelectorAll('[data-j]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); document.getElementById(a.dataset.j)?.scrollIntoView({behavior: 'smooth'}); }));
+  view.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', ev => {
+    ev.preventDefault(); const it = EXITEMS.find(i => i.id === a.dataset.go); if (!it) return;
+    location.hash = 'uebungen-' + it.set;
+    setTimeout(() => { const h = [...document.querySelectorAll('#b' + CSS.escape(String(it.sheet)) + ' h4')].find(x => x.textContent.includes(it.title)); (h || document.getElementById('b' + it.sheet))?.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 150);
+  }));
   updateExPts();
 }
 // Original-Übungsblatt: Seitenbilder ein-/ausklappen (erst beim Öffnen geladen) + PDF-Link

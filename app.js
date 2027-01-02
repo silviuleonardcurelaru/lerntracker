@@ -627,6 +627,11 @@ function symKeys(ta) {
     if (c === '{ }') insertAt(ta, '{}', 1); else insertAt(ta, SYMIN[c] || c);
     ta.focus();
   });
+  // Vorschau: LaTeX (K_3, x^{2}, \frac{a}{b}, $…$) wird gesetzt angezeigt
+  const pv = document.createElement('div'); pv.className = 'texprev small nomx'; pv.hidden = true; pv.setAttribute('aria-live', 'polite');
+  box.after(pv);
+  const upd = () => { const v = ta.value; pv.hidden = !(window.texPreview && window.hasTex(v)); if (!pv.hidden) pv.innerHTML = '<span class="lab">Vorschau:</span>' + window.texPreview(v); };
+  ta.addEventListener('input', upd); setTimeout(upd, 0);
   // LaTeX-Kürzel: \in, \le, \epsilon … werden nach Leertaste ersetzt
   ta.addEventListener('input', e => {
     if (e.inputType !== 'insertText' || e.data !== ' ') return;

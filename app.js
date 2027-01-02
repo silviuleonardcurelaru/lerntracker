@@ -640,37 +640,86 @@ function symKeys(ta) {
 }
 
 const fmtP = x => String(Math.round(x * 2) / 2).replace('.', ',');
+// Teilpunkte einer Übung (Punkte „3+2“): je Teilpunkt ein eigenes Lösungsfeld
+const SUBLAB = {'u2-1': ['(i)', '(ii)'], 'u3-1': ['f₁', 'f₂']};
+function subParts(key, p, kind) {
+  if (kind !== 'ex' || !p.pd || !p.pd.includes('+')) return null;
+  const pts = p.pd.split('+').map(x => parseFloat(x));
+  let labs = SUBLAB[key];
+  if (!labs) {
+    const m = [...String(p.q).matchAll(/(^|\s)([a-e1-5])\)\s/g)].map(x => x[2] + ')');
+    labs = m.length === pts.length ? m : pts.map((_, i) => 'abcdefgh'[i] + ')');
+  }
+  return pts.map((pt, i) => ({k: key + '~' + i, lab: labs[i], pts: pt}));
+}
+// Alle Felder einer Aufgabe: bei Teilpunkten die Teilfelder, dazu ein früheres Gesamtfeld, falls dort schon etwas steht
+function fieldsOf(key, p, kind) {
+  const subs = subParts(key, p, kind);
+  if (!subs) return [{k: key, lab: '', pts: p.pts || 10}];
+  const old = S.ans[key] || (DRW[key] && DRW[key].s.length);
+  return old ? [{k: key, lab: 'Frühere Lösung (alle Teile zusammen)', pts: 0, legacy: 1}, ...subs] : subs;
+}
+const hasSkOf = k => !!(DRW[k] && DRW[k].s.length);
+
 function solvePanel(box, key, p, task, exam, ctx) {
   box.className = 'solve';
   const bg = p.img || (task && (task.img || (task.parts || []).map(x => x.img).find(Boolean))) || '';
-  const hasTxt = !!S.ans[key], hasDrw = !!(DRW[key] && DRW[key].s.length);
   const maxP = p.pts || 10;
-  const fid = 'a-' + key.replace(/\W/g, '_');
+  const multi = !!subParts(key, p, ctx.kind);
+  let fields = fieldsOf(key, p, ctx.kind);
   box.innerHTML = `<div class="row">
-     <button data-o="txt" aria-expanded="${hasTxt}">Selbst lösen</button>
-     <button data-o="drw" aria-expanded="${hasDrw}">Zeichenfläche</button>
+     ${multi ? '' : `<button data-o="txt">Selbst lösen</button><button data-o="drw">Zeichenfläche</button>`}
      <button data-o="submit" class="pri">Lösung abgeben</button>
      ${ctx.kind === 'ex' ? '<button data-o="redo">Nochmal lösen</button>' : ''}
      <span class="small mute sv"></span></div>
-    <div class="stxt" ${hasTxt ? '' : 'hidden'}>
-     <label class="small mute" for="${fid}">Deine Lösung (wird automatisch gespeichert)</label>
-     <textarea id="${fid}" rows="5" placeholder="Schreib deinen Lösungsweg hier hinein, z.B. Zertifikat, Reduktion, Flusswerte …"></textarea></div>
-    <div class="sdrw" ${hasDrw ? '' : 'hidden'}></div>
+    <div class="fields"></div>
     <div class="grade" aria-live="polite"></div>`;
-  const ta = box.querySelector('textarea'), sv = box.querySelector('.sv'), gbox = box.querySelector('.grade');
-  symKeys(ta);
-  const txt = box.querySelector('.stxt'), drw = box.querySelector('.sdrw'), sub = box.querySelector('[data-o=submit]');
-  ta.value = S.ans[key] || '';
+  const sv = box.querySelector('.sv'), gbox = box.querySelector('.grade'), sub = box.querySelector('[data-o=submit]'), fbox = box.querySelector('.fields');
+  const F = {};   // k -> {ta, txt, drw, pad, commit}
   const mark = () => {
-    const n = [S.ans[key] ? 'Text' : '', DRW[key] && DRW[key].s.length ? 'Skizze' : ''].filter(Boolean);
-    sv.textContent = n.length ? 'Gespeichert: ' + n.join(' + ') : '';
+    const n = fields.filter(f => S.ans[f.k] || hasSkOf(f.k));
+    if (!multi) sv.textContent = n.length ? 'Gespeichert: ' + [S.ans[key] ? 'Text' : '', hasSkOf(key) ? 'Skizze' : ''].filter(Boolean).join(' + ') : '';
+    else { const s = fields.filter(f => !f.legacy && (S.ans[f.k] || hasSkOf(f.k))).length; sv.textContent = s ? `Gespeichert: ${s} von ${fields.filter(f => !f.legacy).length} Teilen` : ''; }
   };
-  mark();
-  let t = null;
-  const commitText = () => { clearTimeout(t); const v = ta.value; if (v.trim()) S.ans[key] = v; else delete S.ans[key]; save(); mark(); };
-  ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(commitText, 500); });
-  let pad = null;
-  if (hasDrw) pad = sketch(drw, key, bg, mark);
+  function buildFields() {
+    fbox.innerHTML = '';
+    fields.forEach(f => {
+      const fid = 'a-' + f.k.replace(/\W/g, '_');
+      const w = document.createElement('div'); w.className = multi ? 'subf' + (f.legacy ? ' legacy' : '') : '';
+      const hasT = !!S.ans[f.k], hasD = hasSkOf(f.k);
+      w.innerHTML = `${multi ? `<div class="row subh"><b>${esc(f.lab)}</b>${f.pts ? `<span class="small mute">${fmtP(f.pts)} P.</span>` : ''}<button data-f="drw" aria-expanded="${hasD}" class="small">Zeichenfläche</button><span class="small mute fsv"></span></div>` : ''}
+        <div class="stxt" ${multi || hasT ? '' : 'hidden'}>
+         <label class="small mute" for="${fid}">${multi ? (f.legacy ? 'Vor der Aufteilung gespeichert – wird mit abgegeben. Leeren, wenn du alles in die Teilfelder übertragen hast.' : 'Deine Lösung zu ' + esc(f.lab)) : 'Deine Lösung (wird automatisch gespeichert)'}</label>
+         <textarea id="${fid}" rows="${multi ? 3 : 5}" placeholder="${multi ? 'Lösung zu diesem Teil …' : 'Schreib deinen Lösungsweg hier hinein, z.B. Zertifikat, Reduktion, Flusswerte …'}"></textarea></div>
+        <div class="sdrw" ${hasD ? '' : 'hidden'}></div>`;
+      fbox.appendChild(w);
+      const ta = w.querySelector('textarea'), o = {ta, txt: w.querySelector('.stxt'), drw: w.querySelector('.sdrw'), pad: null, w};
+      symKeys(ta); ta.value = S.ans[f.k] || '';
+      let t = null;
+      o.commit = () => { clearTimeout(t); const v = ta.value; if (v.trim()) S.ans[f.k] = v; else delete S.ans[f.k]; save(); mark(); fmark(); };
+      const fmark = () => { const e = w.querySelector('.fsv'); if (e) e.textContent = hasSkOf(f.k) ? 'Skizze gespeichert' : ''; };
+      ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(o.commit, 500); });
+      const onDrw = () => { mark(); fmark(); };
+      if (hasD) o.pad = sketch(o.drw, f.k, bg, onDrw);
+      o.toggleDrw = btn => {
+        o.drw.hidden = !o.drw.hidden; btn && btn.setAttribute('aria-expanded', !o.drw.hidden);
+        if (!o.drw.hidden && !o.pad) o.pad = sketch(o.drw, f.k, bg, onDrw);
+        if (!o.drw.hidden && o.pad) o.pad.fit();
+      };
+      const fb = w.querySelector('[data-f=drw]'); if (fb) fb.onclick = () => o.toggleDrw(fb);
+      fmark();
+      F[f.k] = o;
+    });
+    if (!multi) {
+      box.querySelector('[data-o=txt]').setAttribute('aria-expanded', !!S.ans[key]);
+      box.querySelector('[data-o=drw]').setAttribute('aria-expanded', hasSkOf(key));
+    }
+    mark();
+  }
+  buildFields();
+  const subs = fields.filter(f => !f.legacy && multi);
+  // Skizze aus der Zeit vor der Aufteilung, die nur auf einem anderen Gerät liegt
+  if (multi && !fields[0].legacy) loadDrw(key).then(ch => { if (ch && hasSkOf(key)) { Object.values(F).forEach(o => o.commit()); fields = fieldsOf(key, p, ctx.kind); buildFields(); } }).catch(() => {});
 
   // Ergebnis einer Abgabe anzeigen (Inhalte von Claude nur als Text)
   const showGrade = () => {
@@ -681,8 +730,13 @@ function solvePanel(box, key, p, task, exam, ctx) {
     const d = document.createElement('div');
     d.className = 'gres ' + (f >= 0.85 ? 'ok' : f >= 0.35 ? 'mid' : 'bad');
     d.innerHTML = `<div class="row" style="justify-content:space-between"><b class="gp"></b><span class="small mute gby"></span></div>`;
-    d.querySelector('.gp').textContent = `${g.by === 'claude' ? 'Dafür würdest du ' : 'Du gibst dir '}${fmtP(g.p)} von ${fmtP(g.m)} Punkten ${g.by === 'claude' ? 'bekommen' : ''}`.trim() + (g.by === 'claude' ? '.' : '.');
+    d.querySelector('.gp').textContent = `${g.by === 'claude' ? 'Dafür würdest du ' : 'Du gibst dir '}${fmtP(g.p)} von ${fmtP(g.m)} Punkten ${g.by === 'claude' ? 'bekommen' : ''}`.trim() + '.';
     d.querySelector('.gby').textContent = (g.by === 'claude' ? 'bewertet von Claude' : 'selbst bepunktet') + (g.ts ? ' · ' + new Date(g.ts).toLocaleDateString('de-DE') : '');
+    if (Array.isArray(g.sub) && subs.length && g.sub.length === subs.length) {
+      const sp = document.createElement('p'); sp.className = 'small subpts'; sp.style.margin = '6px 0 0';
+      sp.textContent = subs.map((s, i) => `${s.lab} ${fmtP(g.sub[i])} / ${fmtP(s.pts)}`).join(' · ');
+      d.appendChild(sp);
+    }
     const list = (arr, cls, title) => {
       if (!arr || !arr.length) return;
       const h = document.createElement('div'); h.className = 'small'; h.style.marginTop = '8px'; h.innerHTML = `<b>${title}</b>`;
@@ -710,60 +764,76 @@ function solvePanel(box, key, p, task, exam, ctx) {
     ctx.store[key] = f >= 0.85 ? 2 : f >= 0.35 ? 1 : 0;
     logDay(); save(); showGrade(); after();
   };
-  // Ohne Claude: Musterergebnis zeigen und selbst bepunkten
+  // Ohne Claude: Musterergebnis zeigen und selbst bepunkten (bei Teilpunkten je Teil)
   const selfForm = note => {
+    const fid = 'a-' + key.replace(/\W/g, '_');
+    const ins = subs.length
+      ? subs.map((s, i) => `<label class="small" for="${fid}-p${i}">${esc(s.lab)} (0–${fmtP(s.pts)})</label><input id="${fid}-p${i}" data-i="${i}" type="number" min="0" max="${s.pts}" step="0.5" style="width:80px">`).join('')
+      : `<label class="small" for="${fid}-p">Deine Punkte (0–${maxP})</label><input id="${fid}-p" type="number" min="0" max="${maxP}" step="0.5" style="width:100px">`;
     gbox.innerHTML = `<div class="gres">
       ${note ? `<p class="small mute" style="margin:0 0 8px">${esc(note)}</p>` : ''}
       <div class="ans" style="margin-top:0"><b>Ergebnis der Musterlösung:</b> ${esc(p.answer || '')}</div>
       <p class="small" style="margin:6px 0">Vergleiche mit deiner Lösung (die Schritte findest du unter „Lösung Schritt für Schritt“) und vergib dir Punkte.</p>
-      <div class="row"><label class="small" for="${fid}-p">Deine Punkte (0–${maxP})</label>
-       <input id="${fid}-p" type="number" min="0" max="${maxP}" step="0.5" style="width:100px">
+      <div class="row">${ins}
        <button class="pri" data-g="save">Punkte speichern</button><button data-g="x">Abbrechen</button></div></div>`;
     gbox.querySelector('[data-g=save]').onclick = () => {
-      const v = parseFloat(String(gbox.querySelector('input').value).replace(',', '.'));
-      if (isNaN(v)) { gbox.querySelector('input').focus(); return; }
-      setGrade(v, {by: 'selbst'});
+      const vals = [...gbox.querySelectorAll('input')].map(x => parseFloat(String(x.value).replace(',', '.')));
+      const bad = vals.findIndex(v => isNaN(v));
+      if (bad >= 0) { gbox.querySelectorAll('input')[bad].focus(); return; }
+      if (subs.length) { const sv2 = vals.map((v, i) => Math.max(0, Math.min(subs[i].pts, v))); setGrade(sv2.reduce((a, b) => a + b, 0), {by: 'selbst', sub: sv2}); }
+      else setGrade(vals[0], {by: 'selbst'});
     };
     gbox.querySelector('[data-g=x]').onclick = showGrade;
   };
   async function submit() {
-    commitText();
-    const text = (S.ans[key] || '').trim(), hasSk = !!(DRW[key] && DRW[key].s.length);
-    if (!text && !hasSk) {
-      txt.hidden = false; box.querySelector('[data-o=txt]').setAttribute('aria-expanded', 'true');
+    Object.values(F).forEach(o => o.commit());
+    const filled = fields.filter(f => (S.ans[f.k] || '').trim() || hasSkOf(f.k));
+    if (!filled.length) {
+      const o = F[fields[fields.length === 1 ? 0 : fields.findIndex(f => !f.legacy)].k];
+      o.txt.hidden = false; if (!multi) box.querySelector('[data-o=txt]').setAttribute('aria-expanded', 'true');
       gbox.innerHTML = `<p class="small pitline">Schreib oder zeichne zuerst deine Lösung, dann kannst du sie abgeben.</p>`;
-      ta.focus(); return;
+      o.ta.focus(); return;
     }
     if (ctx.kind === 'exam' && timerEnd) { gbox.innerHTML = `<p class="small mute">Während der Klausursimulation wird nicht korrigiert. Beende die Simulation und gib dann ab – deine Lösung bleibt gespeichert.</p>`; return; }
     if (!sample) { selfForm('Claude ist hier nicht verfügbar – bewerte deine Lösung selbst.'); return; }
-    const sk = hasSk ? await sketchImages(key, bg) : null;
-    if (hasSk && !sk && !text) { selfForm('Deine Skizze kann Claude hier nicht ansehen (Bilder werden in dieser Ansicht nicht unterstützt). Vergleiche sie mit der Musterlösung und bewerte dich selbst.'); return; }
+    const skF = fields.filter(f => hasSkOf(f.k));
+    const anyText = fields.some(f => (S.ans[f.k] || '').trim());
+    const sk = skF.length ? await sketchImages(skF.map(f => ({k: f.k, lab: multi ? f.lab : ''})), bg) : null;
+    if (skF.length && !sk && !anyText) { selfForm('Deine Skizze kann Claude hier nicht ansehen (Bilder werden in dieser Ansicht nicht unterstützt). Vergleiche sie mit der Musterlösung und bewerte dich selbst.'); return; }
     const images = sk && sk.images;
     gbox.innerHTML = `<p class="small mute">Claude korrigiert deine Lösung${images ? ' samt Skizze' : ''} … (das kann bis zu einer Minute dauern)</p>`;
     sub.disabled = true;
+    const studText = multi
+      ? fields.map(f => `${f.legacy ? 'Frühere Gesamtlösung (kann mehrere Teile betreffen)' : 'Teil ' + f.lab + ' (' + fmtP(f.pts) + ' P.)'}:\n${(S.ans[f.k] || '').trim() || (hasSkOf(f.k) ? '(nur Skizze, siehe Bild)' : '(leer)')}`).join('\n\n')
+      : ((S.ans[key] || '').trim() || '(kein Text)');
     const prompt = `Du bist Korrektor:in für die Klausur „Algorithmen und Datenstrukturen 2“ (Goethe-Universität Frankfurt).
 ${exam ? 'Klausur: ' + exam.title + ', Aufgabe ' + task.id + ' (' + task.title + ')' : 'Übungsaufgabe: ' + (p.title || '')}
 ${task && task.intro ? 'Kontext der Aufgabe: ' + task.intro + '\n' : ''}Teilaufgabe: ${p.q}
-Maximal erreichbare Punkte: ${maxP}${p.pd && p.pd.includes('+') ? ' (verteilt auf die Teilaufgaben: ' + p.pd + ')' : ''}
+Maximal erreichbare Punkte: ${maxP}${subs.length ? ' (verteilt auf die Teile: ' + subs.map(s => s.lab + ' ' + fmtP(s.pts)).join(', ') + ')' : p.pd && p.pd.includes('+') ? ' (verteilt auf die Teilaufgaben: ' + p.pd + ')' : ''}
 
 Musterlösung (Schritte): ${strip((p.steps || []).join(' | '))}
 Ergebnis der Musterlösung: ${p.answer || ''}
 
-Lösung der/des Studierenden (Text):
-${text || '(kein Text)'}
-${images ? '\n' + sk.note : hasSk ? '\n(Es gibt eine Skizze, die hier nicht übermittelt werden konnte – bewerte nur den Text.)' : ''}
+Lösung der/des Studierenden${multi ? ' (je Teil ein eigenes Feld)' : ' (Text)'}:
+${studText}
+${images ? '\n' + sk.note : skF.length ? '\n(Es gibt eine Skizze, die hier nicht übermittelt werden konnte – bewerte nur den Text.)' : ''}
 
-Bewerte fair wie in einer echten Klausurkorrektur: Teilpunkte in 0,5er-Schritten für richtige Teilschritte; ein anderer, korrekter Lösungsweg zählt voll; reine Ergebnisse ohne verlangte Begründung bekommen nur Teilpunkte; Fehler in der Musterlösung nicht zu Lasten der/des Studierenden.
+Bewerte fair wie in einer echten Klausurkorrektur: Teilpunkte in 0,5er-Schritten für richtige Teilschritte; ein anderer, korrekter Lösungsweg zählt voll; reine Ergebnisse ohne verlangte Begründung bekommen nur Teilpunkte; Fehler in der Musterlösung nicht zu Lasten der/des Studierenden.${multi ? ' Steht etwas zu einem Teil in einem anderen Feld, zählt es trotzdem.' : ''}
 Antworte nur mit JSON:
-{"punkte": Zahl zwischen 0 und ${maxP}, "richtig": ["kurze Punkte, was stimmt"], "fehler": ["kurze Punkte, was fehlt oder falsch ist"], ${images ? '"skizze": "1–2 Sätze: was du in der Skizze erkennst und ob es stimmt (z.B. welche Kanten, Werte, Schnitt, Matching, Färbung)", ' : ''}"tipp": "ein konkreter Satz, wie man es verbessert"}
-Alle Texte auf Deutsch, je höchstens 25 Wörter${images ? ' (skizze höchstens 45)' : ''}.`;
+{"punkte": Zahl zwischen 0 und ${maxP}, ${subs.length ? `"teilpunkte": [${subs.map(s => 'Punkte für ' + s.lab + ' (0–' + s.pts + ')').join(', ')}], ` : ''}"richtig": ["kurze Punkte, was stimmt"], "fehler": ["kurze Punkte, was fehlt oder falsch ist"], ${images ? '"skizze": "1–2 Sätze: was du in der Skizze erkennst und ob es stimmt (z.B. welche Kanten, Werte, Schnitt, Matching, Färbung)", ' : ''}"tipp": "ein konkreter Satz, wie man es verbessert"}
+${subs.length ? '"punkte" ist die Summe der Teilpunkte. ' : ''}Alle Texte auf Deutsch, je höchstens 25 Wörter${images ? ' (skizze höchstens 45)' : ''}${subs.length ? ', nenne in „richtig“ und „fehler“ den Teil (z.B. „a) …“)' : ''}.`;
     try {
       const r = await sample.json(prompt, images ? {images, cache: false, modelTier: 'complex'} : {cache: false});
-      const pts = Number(r && r.punkte);
+      let pts = Number(r && r.punkte), sp = null;
+      if (subs.length && Array.isArray(r && r.teilpunkte) && r.teilpunkte.length === subs.length && r.teilpunkte.every(x => isFinite(Number(x)))) {
+        sp = r.teilpunkte.map((x, i) => Math.max(0, Math.min(subs[i].pts, Math.round(Number(x) * 2) / 2)));
+        pts = sp.reduce((a, b) => a + b, 0);
+      }
       if (!isFinite(pts)) throw {code: 'invalid_json'};
       const cut = a => Array.isArray(a) ? a.slice(0, 6).map(x => String(x).slice(0, 300)) : [];
       setGrade(pts, Object.assign({by: 'claude', r: cut(r.richtig), f: cut(r.fehler), t: String(r.tipp || '').slice(0, 400)},
-        images ? {sk: String(r.skizze || '').slice(0, 500) || 'Skizze wurde mitbewertet.'} : hasSk ? {sk: 'Die Skizze konnte nicht mitgeschickt werden – bewertet wurde nur dein Text.', skx: 1} : {}));
+        sp ? {sub: sp} : {},
+        images ? {sk: String(r.skizze || '').slice(0, 500) || 'Skizze wurde mitbewertet.'} : skF.length ? {sk: 'Die Skizze konnte nicht mitgeschickt werden – bewertet wurde nur dein Text.', skx: 1} : {}));
     } catch (e) {
       selfForm(e?.code === 'rate_limited' ? 'Gerade zu viele Anfragen an Claude – bewerte dich selbst oder versuch es später erneut.'
         : e?.code === 'not_granted' ? 'Claude wurde für diese App nicht erlaubt – bewerte dich selbst.'
@@ -773,22 +843,17 @@ Alle Texte auf Deutsch, je höchstens 25 Wörter${images ? ' (skizze höchstens 
   }
   showGrade();
   box.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => {
-    const o = b.dataset.o;
-    if (o === 'txt') { txt.hidden = !txt.hidden; b.setAttribute('aria-expanded', !txt.hidden); if (!txt.hidden) ta.focus(); }
-    else if (o === 'drw') {
-      drw.hidden = !drw.hidden; b.setAttribute('aria-expanded', !drw.hidden);
-      if (!drw.hidden && !pad) pad = sketch(drw, key, bg, mark);
-      if (!drw.hidden && pad) pad.fit();
-    } else if (o === 'submit') submit();
+    const o = b.dataset.o, one = F[key];
+    if (o === 'txt') { one.txt.hidden = !one.txt.hidden; b.setAttribute('aria-expanded', !one.txt.hidden); if (!one.txt.hidden) one.ta.focus(); }
+    else if (o === 'drw') one.toggleDrw(b);
+    else if (o === 'submit') submit();
     else if (o === 'redo') {
-      if ((S.ans[key] || (DRW[key] && DRW[key].s.length)) && !confirm('Deine bisherige Lösung und Skizze werden gelöscht, damit du die Aufgabe frisch lösen kannst. Deine Punkte bleiben stehen, bis du neu abgibst oder dich neu einschätzt.')) return;
-      delete S.ans[key]; ta.value = '';
-      if (DRW[key]) { delete DRW[key]; saveDrw(key); }
-      drw.innerHTML = ''; drw.hidden = true; pad = null;
-      box.querySelector('[data-o=drw]').setAttribute('aria-expanded', 'false');
+      if (fields.some(f => S.ans[f.k] || hasSkOf(f.k)) && !confirm('Deine bisherige Lösung und Skizze werden gelöscht, damit du die Aufgabe frisch lösen kannst. Deine Punkte bleiben stehen, bis du neu abgibst oder dich neu einschätzt.')) return;
+      fields.forEach(f => { delete S.ans[f.k]; if (DRW[f.k]) { delete DRW[f.k]; saveDrw(f.k); } });
       if (S.gf[key]) S.gf[key].hid = 1;
-      save(); mark(); showGrade(); ctx.resetSol && ctx.resetSol();
-      txt.hidden = false; box.querySelector('[data-o=txt]').setAttribute('aria-expanded', 'true'); ta.focus();
+      fields = fieldsOf(key, p, ctx.kind);
+      save(); buildFields(); showGrade(); ctx.resetSol && ctx.resetSol();
+      const first = F[fields[0].k]; first.txt.hidden = false; if (!multi) box.querySelector('[data-o=txt]').setAttribute('aria-expanded', 'true'); first.ta.focus();
     }
   }));
 }
@@ -803,18 +868,27 @@ const bgFile = (d, src) => { const m = bgMode(d, src); return !src ? '' : m === 
 const LSP = 'algo2-pen';
 let penOnly = localStorage.getItem(LSP) === '1';
 // Bilder für die Korrektur: Skizze (auf der gewählten Vorlage) + ggf. Originalabbildung als Referenz
-async function sketchImages(key, bgSrc) {
+async function sketchImages(list, bgSrc) {
   if (!sample) return null;
+  if (typeof list === 'string') list = [{k: list, lab: ''}];
   if (!sampleImgs) { try { sampleImgs = !!(await sample.limits())?.images; } catch (e) {} }
   if (!sampleImgs) return null;
-  let b = null; try { b = await drawingBlob(key, bgSrc); } catch (e) {}
-  if (!b) return null;
-  const images = [b], mode = bgMode(DRW[key], bgSrc);
-  let orig = null;
-  if (bgSrc && mode !== 1) { try { const r = await fetch(bgSrc); if (r.ok) orig = await r.blob(); } catch (e) {} }
-  if (orig) images.push(orig);
-  const on = mode === 2 ? 'auf eine Vorlage, die nur die Knoten der Aufgabenabbildung zeigt (Kanten und Beschriftungen hat die/der Studierende selbst gezeichnet)' : mode === 1 ? 'direkt in die Abbildung der Aufgabe (alles Schwarze/Gedruckte gehört zur Aufgabe, farbige und handschriftliche Striche sind von der/dem Studierenden)' : 'auf ein leeres Blatt';
-  const note = `Bild 1 ist die Skizze der/des Studierenden, gezeichnet ${on}.${orig ? ' Bild 2 ist die Originalabbildung der Aufgabe zum Vergleich (Kanten, Kapazitäten, Flüsse).' : ''}
+  const images = [], desc = [];
+  let needOrig = false;
+  const onOf = mode => mode === 2 ? 'auf eine Vorlage, die nur die Knoten der Aufgabenabbildung zeigt (Kanten und Beschriftungen hat die/der Studierende selbst gezeichnet)' : mode === 1 ? 'direkt in die Abbildung der Aufgabe (alles Schwarze/Gedruckte gehört zur Aufgabe, farbige und handschriftliche Striche sind von der/dem Studierenden)' : 'auf ein leeres Blatt';
+  for (const f of list) {
+    let b = null; try { b = await drawingBlob(f.k, bgSrc); } catch (e) {}
+    if (!b) continue;
+    const mode = bgMode(DRW[f.k], bgSrc);
+    images.push(b); desc.push(`Bild ${images.length} ist die Skizze der/des Studierenden${f.lab ? ' zu Teil ' + f.lab : ''}, gezeichnet ${onOf(mode)}.`);
+    if (bgSrc && mode !== 1) needOrig = true;
+  }
+  if (!images.length) return null;
+  if (needOrig) {
+    let orig = null; try { const r = await fetch(bgSrc); if (r.ok) orig = await r.blob(); } catch (e) {}
+    if (orig) { images.push(orig); desc.push(`Bild ${images.length} ist die Originalabbildung der Aufgabe zum Vergleich (Kanten, Kapazitäten, Flüsse).`); }
+  }
+  const note = desc.join(' ') + `
 Lies die Skizze genau (Handschrift, Pfeile, Zahlen, Farben) und bewerte sie ausdrücklich mit: Stimmt sie mit der Musterlösung überein (z.B. Residualkanten und -kapazitäten, Schnitt, augmentierende Pfade, Matching, Färbung)? Eine korrekte Skizze zählt wie ein korrekter Text; Unleserliches nicht als falsch werten, sondern im Feld „skizze“ erwähnen.`;
   return {images, note};
 }
@@ -1038,7 +1112,8 @@ function openTutor(box, p, task, exam, key) {
     box.querySelectorAll('button').forEach(x => x.disabled = true);
     try {
       const bg = p.img || (task && (task.img || (task.parts || []).map(x => x.img).find(Boolean))) || '';
-      const sk = key && b.dataset.k === 'check' && DRW[key] && DRW[key].s.length ? await sketchImages(key, bg) : null;
+      const skl = key && b.dataset.k === 'check' ? fieldsOf(key, p, exam ? 'exam' : 'ex').filter(f => hasSkOf(f.k)).map(f => ({k: f.k, lab: f.legacy ? '' : f.lab})) : [];
+      const sk = skl.length ? await sketchImages(skl, bg) : null;
       let pr = tutorPrompt(b.dataset.k, p, task, exam, ta.value.trim() || (sk ? '(nur Skizze, siehe Bild)' : ''));
       if (sk) pr += '\n\n' + sk.note + ' Beschreibe kurz, was in der Skizze stimmt und was nicht.';
       await sample(pr, Object.assign({onText: ({text}) => { out.textContent = text; }}, sk ? {images: sk.images, modelTier: 'complex'} : {}));
